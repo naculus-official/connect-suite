@@ -6,16 +6,15 @@ import type {
   UniversalWalletSession,
   WalletCapabilities,
 } from "@naculus/connect-core";
-import { logger, WalletError } from "@naculus/connect-core";
+import { logger, PassphraseGate, WalletError } from "@naculus/connect-core";
 import type {
   PocketConnectorClass as EmbeddedWalletConnector,
   PocketConfig,
 } from "@naculus/connector-embedded";
 import { eip6963Connector } from "@naculus/connector-evm-injected";
 import type PasskeysConnectorImpl from "@naculus/connector-passkeys";
-import { PassphraseGate } from "@naculus/connect-core";
 import type { WalletConnectConnector } from "@naculus/connector-walletconnect";
-import { createLazyWalletConnectConnector } from "./lazy/walletconnect";
+import { LazyWalletConnectConnector } from "./lazy/walletconnect";
 
 /** App-supplied WalletConnect pieces (see `ClientConfig.walletConnect`). */
 export type NativeWalletConnectOptions = {
@@ -226,7 +225,7 @@ export function createClient(config: ClientConfig): Web3Client {
   // accessor; provider hooks use the client carried by context.
   let clientRef: Web3Client | null = null;
 
-  const connector = createLazyWalletConnectConnector({
+  const connector = new LazyWalletConnectConnector({
     projectId: config.projectId,
     metadata: config.metadata,
     ...(config.walletConnect?.client
@@ -235,7 +234,7 @@ export function createClient(config: ClientConfig): Web3Client {
     ...(config.walletConnect?.openUrl
       ? { openUrl: config.walletConnect.openUrl }
       : {}),
-  });
+  }) as unknown as WalletConnectConnector;
 
   let _embeddedConnector: EmbeddedWalletConnector | null = null;
   let embeddedInit: Promise<void> | null = null;
@@ -347,7 +346,7 @@ export function createClient(config: ClientConfig): Web3Client {
   const client: Web3Client = {
     connector,
     hasEmbeddedPassphrase:
-      !!_passphraseGate || !!config.embeddedConfig?.encryptionPassphrase,
+      !!(_passphraseGate || config.embeddedConfig?.encryptionPassphrase),
     get embeddedConnector() {
       return _embeddedConnector;
     },

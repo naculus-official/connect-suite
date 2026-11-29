@@ -1,7 +1,4 @@
 import type {
-  UniversalWalletSession,
-} from "@naculus/connect-core";
-import type {
   WalletConnectConfig,
   WalletConnectConnector,
 } from "@naculus/connector-walletconnect";
@@ -11,21 +8,45 @@ import type {
  * `@walletconnect/sign-client` behind it) is imported on first use, so it
  * stays out of the entry chunk. The constants below are copies; the drift test
  * compares them with the real class.
+ *
+ * Async methods forward after load. Sync calls made before load (event
+ * subscriptions, session expiry, pairing cancel) queue and replay in order.
  */
 
 type Real = WalletConnectConnector;
-type Fn = (...args: never[]) => unknown;
-type Args<K extends keyof Real> = Real[K] extends Fn ? Parameters<Real[K]> : never;
-type Ret<K extends keyof Real> = Real[K] extends Fn ? ReturnType<Real[K]> : never;
+type Op = (real: Real) => void;
+type Queue = Op[] & { r?: Real; p?: Promise<Real> };
+type Self = { _l(): Promise<Real>; _q: Queue };
 
-type Sub = {
-  kind: "onSessionChanged" | "onChainChanged" | "onAccountsChanged";
-  session: UniversalWalletSession;
-  handler: (...args: never[]) => void;
-  off: (() => void) | undefined;
-  cancelled: boolean;
-};
+/** Methods installed on the prototype below, typed as on the real class. */
+type Installed =
+  | "connect"
+  | "reconnect"
+  | "disconnect"
+  | "getAccounts"
+  | "signMessage"
+  | "signTransaction"
+  | "sendTransaction"
+  | "sendRawTransaction"
+  | "switchChain"
+  | "sendCalls"
+  | "getCapabilities"
+  | "showCallsStatus"
+  | "getCallsStatus"
+  | "request"
+  | "getBalance"
+  | "deepLink"
+  | "signTypedData"
+  | "startPairing"
+  | "completePairing"
+  | "onSessionChanged"
+  | "onChainChanged"
+  | "onAccountsChanged"
+  | "onSessionExpiry"
+  | "cancelPairing";
+export interface LazyWalletConnectConnector extends Pick<Real, Installed> {}
 
+// biome-ignore lint/suspicious/noUnsafeDeclarationMerging: types the methods installed on the prototype below
 export class LazyWalletConnectConnector {
   readonly id = "walletconnect";
   readonly name = "WalletConnect";
@@ -39,116 +60,65 @@ export class LazyWalletConnectConnector {
     trustedReconnect: true,
   } as const;
 
-  readonly config: WalletConnectConfig;
+  // Before load: collects sync calls, and holds the import promise. After
+  // load: `push` is overridden to run the call at once, and `r` is the real
+  // connector.
+  private _q: Queue = [];
 
-  private real: Real | undefined;
-  private loading: Promise<Real> | undefined;
-  private subs: Sub[] = [];
-  private expiry: (() => void) | undefined;
-  private expirySet = false;
-  private cancels = 0;
-
-  constructor(config: WalletConnectConfig) {
-    this.config = config;
-  }
-
-  private load(): Promise<Real> {
-    this.loading ??= import("@naculus/connector-walletconnect").then((mod) => {
-      const real = mod.createWalletConnectConnector(this.config);
-      this.real = real;
-      for (const sub of this.subs) {
-        if (sub.cancelled) continue;
-        sub.off = (real[sub.kind] as (s: unknown, h: unknown) => () => void)(
-          sub.session,
-          sub.handler,
-        );
-      }
-      if (this.expirySet && this.expiry) real.onSessionExpiry(this.expiry);
-      for (let i = 0; i < this.cancels; i += 1) real.cancelPairing();
-      this.cancels = 0;
-      return real;
+  constructor(readonly config: WalletConnectConfig) {
+    // Any other string key is an async method: forward it after load.
+    // biome-ignore lint/correctness/noConstructorReturn: the Proxy forwards unknown keys
+    return new Proxy(this, {
+      get: (t, k) =>
+        typeof k !== "string" || k === "then" || k in t
+          ? t[k as "id"]
+          : async (...a: unknown[]) =>
+              (
+                (await t._l()) as never as Record<
+                  string,
+                  (...a: unknown[]) => unknown
+                >
+              )[k](...a),
     });
-    return this.loading;
   }
 
-  private async fwd<K extends keyof Real>(
-    key: K,
-    args: Args<K>,
-  ): Promise<Awaited<Ret<K>>> {
-    const real = await this.load();
-    return (real[key] as (...a: unknown[]) => Promise<Awaited<Ret<K>>>)(
-      ...(args as unknown[]),
-    );
+  /** Import the real connector once, then replay the queued sync calls. */
+  private _l(): Promise<Real> {
+    const q = this._q;
+    q.p ??= import("@naculus/connector-walletconnect").then((m) => {
+      const r = m.createWalletConnectConnector(this.config);
+      for (const op of q) op(r);
+      Object.assign(q, { push: (op: Op) => op(r), r });
+      return r;
+    });
+    return q.p;
   }
 
   get uri(): string | undefined {
-    return this.real?.uri;
+    return this._q.r?.uri;
   }
-
-  cancelPairing(): void {
-    if (this.real) this.real.cancelPairing();
-    else this.cancels += 1;
-  }
-
-  private subscribe(
-    kind: Sub["kind"],
-    session: UniversalWalletSession,
-    handler: (...args: never[]) => void,
-  ): () => void {
-    const sub: Sub = { kind, session, handler, off: undefined, cancelled: false };
-    if (this.real) {
-      sub.off = (
-        this.real[kind] as (s: unknown, h: unknown) => () => void
-      )(session, handler);
-    } else {
-      this.subs.push(sub);
-    }
-    return () => {
-      sub.cancelled = true;
-      sub.off?.();
-      sub.off = undefined;
-      this.subs = this.subs.filter((s) => s !== sub);
-    };
-  }
-
-  onSessionChanged(...a: Args<"onSessionChanged">): () => void {
-    return this.subscribe("onSessionChanged", a[0], a[1] as never);
-  }
-  onChainChanged(...a: Args<"onChainChanged">): () => void {
-    return this.subscribe("onChainChanged", a[0], a[1] as never);
-  }
-  onAccountsChanged(...a: Args<"onAccountsChanged">): () => void {
-    return this.subscribe("onAccountsChanged", a[0], a[1] as never);
-  }
-  onSessionExpiry(handler: () => void): void {
-    this.expiry = handler;
-    this.expirySet = true;
-    this.real?.onSessionExpiry(handler);
-  }
-
-  connect(...a: Args<"connect">) { return this.fwd("connect", a); }
-  reconnect(...a: Args<"reconnect">) { return this.fwd("reconnect", a); }
-  disconnect(...a: Args<"disconnect">) { return this.fwd("disconnect", a); }
-  getAccounts(...a: Args<"getAccounts">) { return this.fwd("getAccounts", a); }
-  signMessage(...a: Args<"signMessage">) { return this.fwd("signMessage", a); }
-  signTransaction(...a: Args<"signTransaction">) { return this.fwd("signTransaction", a); }
-  sendTransaction(...a: Args<"sendTransaction">) { return this.fwd("sendTransaction", a); }
-  sendRawTransaction(...a: Args<"sendRawTransaction">) { return this.fwd("sendRawTransaction", a); }
-  switchChain(...a: Args<"switchChain">) { return this.fwd("switchChain", a); }
-  sendCalls(...a: Args<"sendCalls">) { return this.fwd("sendCalls", a); }
-  getCapabilities(...a: Args<"getCapabilities">) { return this.fwd("getCapabilities", a); }
-  showCallsStatus(...a: Args<"showCallsStatus">) { return this.fwd("showCallsStatus", a); }
-  getCallsStatus(...a: Args<"getCallsStatus">) { return this.fwd("getCallsStatus", a); }
-  request(...a: Args<"request">) { return this.fwd("request", a); }
-  getBalance(...a: Args<"getBalance">) { return this.fwd("getBalance", a); }
-  deepLink(...a: Args<"deepLink">) { return this.fwd("deepLink", a); }
-  signTypedData(...a: Args<"signTypedData">) { return this.fwd("signTypedData", a); }
-  startPairing() { return this.fwd("startPairing", [] as never); }
-  completePairing() { return this.fwd("completePairing", [] as never); }
 }
 
-export function createLazyWalletConnectConnector(
-  config: WalletConnectConfig,
-): WalletConnectConnector {
-  return new LazyWalletConnectConnector(config) as unknown as WalletConnectConnector;
+// Sync calls: queue until load, then replay in order. Each returns an
+// unsubscribe (the event methods hand it out; the other two ignore it).
+for (const k of [
+  "onSessionChanged",
+  "onChainChanged",
+  "onAccountsChanged",
+  "onSessionExpiry",
+  "cancelPairing",
+] as const) {
+  Object.assign(LazyWalletConnectConnector.prototype, {
+    [k](this: Self, ...a: never[]) {
+      // undefined: not yet subscribed; null: unsubscribed (a queued op is skipped).
+      let off: (() => void) | null | undefined;
+      this._q.push((r) => {
+        if (off !== null) off = (r[k] as (...a: unknown[]) => never)(...a);
+      });
+      return () => {
+        off?.();
+        off = null;
+      };
+    },
+  });
 }
