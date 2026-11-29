@@ -228,12 +228,12 @@ export function createClient(config: ClientConfig): Web3Client {
   const connector = new LazyWalletConnectConnector({
     projectId: config.projectId,
     metadata: config.metadata,
-    ...(config.walletConnect?.client
-      ? { client: config.walletConnect.client as never }
-      : {}),
-    ...(config.walletConnect?.openUrl
-      ? { openUrl: config.walletConnect.openUrl }
-      : {}),
+    ...(!!config.walletConnect?.client && {
+      client: config.walletConnect.client as never,
+    }),
+    ...(config.walletConnect?.openUrl && {
+      openUrl: config.walletConnect.openUrl,
+    }),
   }) as unknown as WalletConnectConnector;
 
   let _embeddedConnector: EmbeddedWalletConnector | null = null;
@@ -343,6 +343,52 @@ export function createClient(config: ClientConfig): Web3Client {
     eip6963Connector.registerProvider(info, provider as never);
   }
 
+  // signMessage, signTransaction and sendTransaction share one dispatch; only
+  // the connector method (and whether passkeys handle it) differs.
+  const route =
+    (method: "signMessage" | "signTransaction" | "sendTransaction", pk: boolean) =>
+    async (session: UniversalWalletSession, input: any): Promise<unknown> => {
+      if (session.id?.startsWith("eip6963-")) {
+        return (eip6963Connector as any)[method](session, input);
+      }
+      if (pk && session.walletType === "passkeys" && _passkeysConnector) {
+        return (_passkeysConnector as any)[method](session, input);
+      }
+      if (session.walletType === "embedded") {
+        if (!_embeddedConnector) {
+          throw new WalletError(
+            "wallet_unavailable",
+            "Embedded wallet connector not available.",
+          );
+        }
+        return (_embeddedConnector as any)[method](session, input);
+      }
+      if (session.walletType === "solana") {
+        if (solanaInit) await solanaInit;
+        if (_solanaConnector) {
+          return (_solanaConnector as any)[method](session, input);
+        }
+        throw new WalletError(
+          "wallet_unavailable",
+          "Solana connector not available. Ensure enableSolana is true and @naculus/connector-solana is installed.",
+        );
+      }
+      return (connector as any)[method](session, input);
+    };
+
+  const noop = () => {};
+  // The connector that carries a session; null when its connector has not loaded.
+  const pick = (session: UniversalWalletSession): any =>
+    session.id?.startsWith("eip6963-")
+      ? eip6963Connector
+      : session.walletType === "passkeys"
+        ? _passkeysConnector
+        : session.walletType === "solana"
+          ? _solanaConnector
+          : session.walletType === "embedded"
+            ? _embeddedConnector
+            : connector;
+
   const client: Web3Client = {
     connector,
     hasEmbeddedPassphrase:
@@ -363,9 +409,7 @@ export function createClient(config: ClientConfig): Web3Client {
       return _solanaConnector;
     },
     connect: () => connector.connect(),
-    connectInjected: async (walletId?: string) => {
-      return eip6963Connector.connect(walletId);
-    },
+    connectInjected: (walletId?: string) => eip6963Connector.connect(walletId),
     connectEmbedded: async () => {
       if (embeddedInit) await embeddedInit;
       if (!_embeddedConnector) {
@@ -387,177 +431,18 @@ export function createClient(config: ClientConfig): Web3Client {
     startPairing: () => connector.startPairing(),
     completePairing: () => connector.completePairing(),
     cancelPairing: () => connector.cancelPairing?.(),
-    signMessage: async (session, input) => {
-      if (session.id?.startsWith("eip6963-")) {
-        return eip6963Connector.signMessage(session as any, input);
-      }
-      if (session.walletType === "passkeys" && _passkeysConnector) {
-        return _passkeysConnector.signMessage(session as any, input);
-      }
-      if (session.walletType === "embedded") {
-        if (!_embeddedConnector) {
-          throw new WalletError(
-            "wallet_unavailable",
-            "Embedded wallet connector not available.",
-          );
-        }
-        return _embeddedConnector.signMessage(session as any, input);
-      }
-      if (session.walletType === "solana") {
-        if (solanaInit) await solanaInit;
-        if (_solanaConnector) {
-          return (_solanaConnector as any).signMessage(session as any, input);
-        }
-        throw new WalletError(
-          "wallet_unavailable",
-          "Solana connector not available. Ensure enableSolana is true and @naculus/connector-solana is installed.",
-        );
-      }
-      return connector.signMessage(session, input);
-    },
-    signTransaction: async (session, input) => {
-      // Same dispatch as sendTransaction; only the connector method differs.
-      if (session.id?.startsWith("eip6963-")) {
-        return eip6963Connector.signTransaction(session as any, input);
-      }
-      if (session.walletType === "embedded") {
-        if (!_embeddedConnector) {
-          throw new WalletError(
-            "wallet_unavailable",
-            "Embedded wallet connector not available.",
-          );
-        }
-        return _embeddedConnector.signTransaction(session as any, input);
-      }
-      if (session.walletType === "solana") {
-        if (solanaInit) await solanaInit;
-        if (_solanaConnector) {
-          return (_solanaConnector as any).signTransaction(
-            session as any,
-            input,
-          );
-        }
-        throw new WalletError(
-          "wallet_unavailable",
-          "Solana connector not available. Ensure enableSolana is true and @naculus/connector-solana is installed.",
-        );
-      }
-      return connector.signTransaction(session as any, input);
-    },
-    sendTransaction: async (session, input) => {
-      if (session.id?.startsWith("eip6963-")) {
-        return eip6963Connector.sendTransaction(session as any, input);
-      }
-      if (session.walletType === "passkeys" && _passkeysConnector) {
-        return _passkeysConnector.sendTransaction(session as any, input);
-      }
-      if (session.walletType === "embedded") {
-        if (!_embeddedConnector) {
-          throw new WalletError(
-            "wallet_unavailable",
-            "Embedded wallet connector not available.",
-          );
-        }
-        return _embeddedConnector.sendTransaction(session as any, input);
-      }
-      if (session.walletType === "solana") {
-        if (solanaInit) await solanaInit;
-        if (_solanaConnector) {
-          return (_solanaConnector as any).sendTransaction(
-            session as any,
-            input,
-          );
-        }
-        throw new WalletError(
-          "wallet_unavailable",
-          "Solana connector not available. Ensure enableSolana is true and @naculus/connector-solana is installed.",
-        );
-      }
-      return connector.sendTransaction(session, input);
-    },
-    onAccountsChanged: (session, handler) => {
-      // Same dispatch as every other session-routed call.
-      const noop = () => {};
-      if (session.id?.startsWith("eip6963-")) {
-        return (
-          eip6963Connector.onAccountsChanged?.(session as never, handler) ??
-          noop
-        );
-      }
-      if (session.walletType === "embedded") {
-        // The embedded wallet does rotate its active account, through
-        // `setActiveNamespace` and `backfillAccounts`. This used to return a
-        // no-op on the reasoning that a local key "only rotates through an
-        // explicit call" — which is exactly the case that now exists, and
-        // left the provider publishing the connect-time account while a
-        // different key signed.
-        return (
-          _embeddedConnector?.onAccountsChanged?.(session, handler) ?? noop
-        );
-      }
-      if (session.walletType === "passkeys") {
-        // A passkey connector holds no account to rotate: it cannot even
-        // produce an address without a deployed smart account.
-        return noop;
-      }
-      if (session.walletType === "solana") {
-        return (
-          (_solanaConnector as UniversalConnector | null)?.onAccountsChanged?.(
-            session,
-            handler,
-          ) ?? noop
-        );
-      }
-      return connector.onAccountsChanged?.(session, handler) ?? noop;
-    },
-    onChainChanged: (session, handler) => {
-      const noop = () => {};
-      if (session.id?.startsWith("eip6963-")) {
-        return (
-          eip6963Connector.onChainChanged?.(session as never, handler) ?? noop
-        );
-      }
-      if (
-        session.walletType === "passkeys" ||
-        session.walletType === "embedded"
-      ) {
-        return noop;
-      }
-      if (session.walletType === "solana") {
-        return (
-          (_solanaConnector as UniversalConnector | null)?.onChainChanged?.(
-            session,
-            handler,
-          ) ?? noop
-        );
-      }
-      return connector.onChainChanged?.(session, handler) ?? noop;
-    },
-    getCapabilities: (session) => {
-      // Same dispatch as sendCalls, so the capability answer always comes from
-      // the connector that would carry out the send. Asking one connector and
-      // sending through another is how a caller ends up promised atomicity
-      // that the executing wallet never claimed.
-      if (session.id?.startsWith("eip6963-")) {
-        return eip6963Connector.getCapabilities?.(session as never);
-      }
-      if (session.walletType === "passkeys") {
-        return _passkeysConnector?.getCapabilities?.(session as never);
-      }
-      if (session.walletType === "solana") {
-        // The Solana connector answers nothing today. Returning undefined
-        // reports that rather than a fabricated "no support".
-        return (
-          _solanaConnector as UniversalConnector | null
-        )?.getCapabilities?.(session);
-      }
-      if (session.walletType === "embedded") {
-        return _embeddedConnector?.getCapabilities?.(session as never);
-      }
-      // Undefined rather than an empty object: "cannot be asked" has to stay
-      // distinguishable from "asked, and answered nothing".
-      return connector.getCapabilities?.(session);
-    },
+    signMessage: route("signMessage", true),
+    signTransaction: route("signTransaction", false),
+    sendTransaction: route("sendTransaction", true),
+    onAccountsChanged: (session, handler) =>
+      session.walletType === "passkeys"
+        ? noop
+        : (pick(session)?.onAccountsChanged?.(session, handler) ?? noop),
+    onChainChanged: (session, handler) =>
+      session.walletType === "passkeys" || session.walletType === "embedded"
+        ? noop
+        : (pick(session)?.onChainChanged?.(session, handler) ?? noop),
+    getCapabilities: (session) => pick(session)?.getCapabilities?.(session),
     sendCalls: async (session, calls, chainId, options) => {
       if (session.id?.startsWith("eip6963-")) {
         return eip6963Connector.sendCalls!(
@@ -705,11 +590,7 @@ export function createClient(config: ClientConfig): Web3Client {
       return connector.disconnect(session);
     },
     getAllConnectors: () => {
-      const connectors: UniversalConnector[] = [connector];
-      if (_embeddedConnector) connectors.push(_embeddedConnector);
-      if (_passkeysConnector) connectors.push(_passkeysConnector);
-      if (_solanaConnector) connectors.push(_solanaConnector);
-      return connectors;
+      return [connector, _embeddedConnector, _passkeysConnector, _solanaConnector].filter(Boolean) as UniversalConnector[];
     },
     _setEmbeddedConnector: (conn: EmbeddedWalletConnector) => {
       _embeddedConnector = conn;
