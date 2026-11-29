@@ -296,7 +296,24 @@ describe("E2E: Wallet Persistence", () => {
     });
 
     const loaded = new PocketWallet({ storage, autoSave: false, encryptionPassphrase: TEST_PASSPHRASE });
-    await expect(loaded.load()).rejects.toBeInstanceOf(WalletError);
+    const loadPromise = loaded.load();
+    await expect(loadPromise).rejects.toBeInstanceOf(WalletError);
+    await expect(loadPromise).rejects.toThrow(
+      "Stored wallet address does not match its private key derived from its mnemonic.",
+    );
+  });
+
+  it("should preserve an imported wallet when stored data is malformed", async () => {
+    const w = new PocketWallet({ storage, autoSave: false, encryptionPassphrase: TEST_PASSPHRASE });
+    const imported = await w.importPrivateKey(`0x${"ab".repeat(32)}`);
+    const address = w.address;
+
+    await writeStoredWallet(storage, { ...imported, accounts: [] });
+
+    const loadPromise = w.load();
+    await expect(loadPromise).rejects.toBeInstanceOf(WalletError);
+    await expect(loadPromise).rejects.toThrow("Stored wallet data is malformed.");
+    expect(w.address).toBe(address);
   });
 
   it("should not save when autoSave is disabled", async () => {
@@ -316,6 +333,27 @@ describe("E2E: Wallet Persistence", () => {
     expect(loaded).toBe(true);
     expect(w2.address?.toLowerCase()).toBe(address?.toLowerCase());
     expect(w2.hasWallet).toBe(true);
+  });
+
+  it("should keep an imported wallet active when loading empty storage", async () => {
+    const w = new PocketWallet({ storage, autoSave: false, encryptionPassphrase: TEST_PASSPHRASE });
+    const imported = await w.importPrivateKey(`0x${"ab".repeat(32)}`);
+
+    expect(await storage.load()).toBeNull();
+    await expect(w.load()).resolves.toBe(true);
+    expect(w.address).toBe(imported.address);
+  });
+
+  it("should restore the stored wallet over a wallet imported in the same instance", async () => {
+    const w = new PocketWallet({ storage, autoSave: false, encryptionPassphrase: TEST_PASSPHRASE });
+    const stored = await w.generate();
+    await w.save();
+    const imported = await w.importMnemonic(TEST_MNEMONIC);
+    expect(w.address).toBe(imported.address);
+    expect(w.address).not.toBe(stored.address);
+
+    await expect(w.load()).resolves.toBe(true);
+    expect(w.address).toBe(stored.address);
   });
 
   it("should return false from load when no wallet stored", async () => {

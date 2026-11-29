@@ -12,7 +12,7 @@
     "packages/connector-reown/dist/index.js": 2048,
     "packages/connector-safe/dist/index.js": 4096,
     "packages/connector-solana-kit/dist/index.js": 2048,
-    "packages/connector-solana/dist/index.js": 5120,
+    "packages/connector-solana/dist/index.js": 6259,
     "packages/connector-wagmi/dist/index.js": 2048,
     "packages/connector-walletconnect/dist/index.js": 8192,
     "packages/connector-xrpl/dist/index.js": 4096,

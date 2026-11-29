@@ -80,7 +80,7 @@ export class AppkitConnectButton {
   private openModal() {
     this.view = "menu"; this.search = ""; this.qrError = null
     this.modalOpen = true
-    setTimeout(() => this.dialogEl?.showModal(), 0)
+    // showModal() runs in componentDidRender, once the <dialog> exists.
   }
   private closeModal() {
     if (this.view !== "menu") this.appkitCancelPairing.emit()
@@ -91,6 +91,11 @@ export class AppkitConnectButton {
   private goToWC() {
     this.view = "loading-qr"; this.qrError = null
     this.appkitStartPairing.emit()
+  }
+
+  private retryPairing() {
+    this.view = "loading-qr"; this.qrError = null
+    this.appkitRetry.emit()
   }
 
   private selectWallet(id: string) {
@@ -136,6 +141,20 @@ export class AppkitConnectButton {
 
   // ── Watch qrUri changes from adapter ───────────────────────────
   componentWillRender() {
+    const pairing = this.view === "loading-qr" || this.view === "qr-ready"
+    // A failed pairing replaces the spinner or QR with the Retry view.
+    if (this.qrError && pairing) {
+      this.view = "qr-error"
+      return
+    }
+    // The adapter cleared the URI without an error: the wallet approved, so
+    // there is nothing left to scan. Close without emitting a cancel.
+    if (this.view === "qr-ready" && !this.qrUri && !this.qrLoading) {
+      this.view = "menu"
+      this.modalOpen = false
+      this.dialogEl?.close()
+      return
+    }
     if (this.qrLoading && this.view !== "loading-qr") {
       this.view = "loading-qr"
     }
@@ -143,6 +162,15 @@ export class AppkitConnectButton {
       this.view = "qr-ready"
       this.qrRendered = false
       this.qrError = null
+    }
+  }
+
+  // Stencil renders the <dialog> on its next write frame (requestAnimationFrame),
+  // which on WebKit comes after a setTimeout(0). Open it after the render that
+  // mounted it, so the modal does not stay closed (display: none).
+  componentDidRender() {
+    if (this.modalOpen && this.dialogEl && !this.dialogEl.open) {
+      this.dialogEl.showModal()
     }
   }
 
@@ -304,7 +332,7 @@ export class AppkitConnectButton {
               {this.view === "qr-error" && (
                 <div class="qr-center">
                   <div class="qr-error-text">{this.qrError || "Connection failed"}</div>
-                  <appkit-button variant="default" size="sm" onClick={() => this.appkitRetry.emit()}>Retry</appkit-button>
+                  <appkit-button variant="default" size="sm" onClick={() => this.retryPairing()}>Retry</appkit-button>
                   <appkit-button variant="ghost" size="sm" onClick={() => this.closeModal()}>
                     Cancel
                   </appkit-button>
