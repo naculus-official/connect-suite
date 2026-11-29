@@ -98,6 +98,7 @@ export function Web3ConnectProvider({
       walletConnect: config.walletConnect,
       solanaWallets: config.solanaWallets,
       injectedProviders: config.injectedProviders,
+      passphrasePrompt: config.passphrasePrompt,
     });
   }, [
     config.projectId,
@@ -110,6 +111,7 @@ export function Web3ConnectProvider({
     config.walletConnect,
     config.solanaWallets,
     config.injectedProviders,
+    config.passphrasePrompt,
   ]);
 
   // ── SessionManager ───────────────────────────────────────────────
