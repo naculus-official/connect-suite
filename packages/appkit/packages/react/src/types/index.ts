@@ -71,6 +71,8 @@ export interface Web3ConnectConfig {
   embeddedConfig?: PocketConfig;
   /** Enable passkeys (WebAuthn) connector */
   enablePasskeys?: boolean;
+  /** Forwarded to createClient: build a PassphraseGate for the embedded wallet. */
+  passphrasePrompt?: boolean;
   /** Enable Solana injected wallet connector (Phantom, Solflare) */
   enableSolana?: boolean;
   /** Default Solana chain for injected wallet connections (e.g. "solana:0"). */

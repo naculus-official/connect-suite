@@ -248,6 +248,7 @@ export function useEmbeddedWallet(): UseEmbeddedWalletReturn {
   }, [forgetOnDecryptionFailure, getReadyEmbeddedConnector]);
 
   useEffect(() => {
+    if (resolveClient(client)?.hasEmbeddedPassphrase === false) return;
     let cancelled = false;
     let retryTimer: ReturnType<typeof setTimeout> | null = null;
     void restoreWallet().then((restored) => {
@@ -265,7 +266,7 @@ export function useEmbeddedWallet(): UseEmbeddedWalletReturn {
       cancelled = true;
       if (retryTimer) clearTimeout(retryTimer);
     };
-  }, [restoreWallet]);
+  }, [restoreWallet, client]);
 
   const handleConnectEmbedded = async () => {
     setIsBusy(true);

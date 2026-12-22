@@ -1,8 +1,8 @@
 /// <reference types="vitest" />
 /// @vitest-environment jsdom
 
-import { act, renderHook, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useEmbeddedWallet } from "./useEmbeddedWallet";
 
@@ -44,6 +44,9 @@ describe("useEmbeddedWallet", () => {
     mockStandardEmbedded();
   });
 
+  // No vitest globals, so RTL does not auto-clean; stale hooks would call load.
+  afterEach(() => cleanup());
+
   it("should have initial idle state", () => {
     mockUseWeb3.mockReturnValue({
       connectEmbedded: vi.fn(),
@@ -57,6 +60,24 @@ describe("useEmbeddedWallet", () => {
     expect(result.current.seedPhrase).toBeNull();
     expect(result.current.backupPending).toBe(false);
     expect(result.current.isBusy).toBe(false);
+    expect(result.current.error).toBeNull();
+  });
+
+  it("skips restore on mount when no embedded passphrase is configured", async () => {
+    mockUseWeb3.mockReturnValue({
+      connectEmbedded: vi.fn(),
+      status: "disconnected",
+    });
+    mockGetClient.mockReturnValue({
+      embeddedConnector: mockConnector,
+      getEmbeddedConnector: vi.fn().mockResolvedValue(mockConnector),
+      hasEmbeddedPassphrase: false,
+    });
+
+    const { result } = renderHook(() => useEmbeddedWallet());
+    await new Promise((r) => setTimeout(r, 250));
+
+    expect(mockConnector.load).not.toHaveBeenCalled();
     expect(result.current.error).toBeNull();
   });
 

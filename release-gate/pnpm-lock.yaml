@@ -278,13 +278,13 @@ packages:
     engines: {node: '>= 18'}
 
   '@naculus/connect-appkit-core@file:artifacts/naculus-connect-appkit-core-0.15.0.tgz':
-    resolution: {integrity: sha512-zWMqTiMcWwHLYPU/WlATp8RpJ3YF2gBxPqkzse46/mc+UE00SxdU8ixrnweI509F6qdOyR3sfK2Y/sCDl4YyZw==, tarball: file:artifacts/naculus-connect-appkit-core-0.15.0.tgz}
+    resolution: {integrity: sha512-4h1FmgtZctWbbxvho1roLV2YNP9CGz7sqmKvO8nwdZp6EZpUM1ChN8CUqZNx6JXnFZkl307kflnwx7ZA/fSpUw==, tarball: file:artifacts/naculus-connect-appkit-core-0.15.0.tgz}
     version: 0.15.0
     peerDependencies:
       '@naculus/connect-core': ^0.15.0
 
   '@naculus/connect-appkit-react@file:artifacts/naculus-connect-appkit-react-0.15.0.tgz':
-    resolution: {integrity: sha512-EevnYSirP8VjsfOebVfnPNySyxkpbXkGAOgQzHqK+xoCqmDSEWLgg6XPeMLPVbNFC8V8RP2SQPmXHtsmdo/97Q==, tarball: file:artifacts/naculus-connect-appkit-react-0.15.0.tgz}
+    resolution: {integrity: sha512-NbQD7LJKYv2qNN0JVDGZxWh8SHlJo6xsK3ghoTmNnAFMEKB0ggQ7b0F93ieFQ3pvbF9L+B0R5ZKcyUQtNczV3g==, tarball: file:artifacts/naculus-connect-appkit-react-0.15.0.tgz}
     version: 0.15.0
     peerDependencies:
       react: ^18.0.0 || ^19.0.0
@@ -300,7 +300,7 @@ packages:
       react-dom: ^18.0.0 || ^19.0.0
 
   '@naculus/connect-appkit-vue@file:artifacts/naculus-connect-appkit-vue-0.15.0.tgz':
-    resolution: {integrity: sha512-S4k+39jlXGfMBq1SUSzu8ad10d6cdJDCkHFJOIoBjQ4SgnV045qShy3rX5kIbinKejC+rum4N1hxQatJBpdg8A==, tarball: file:artifacts/naculus-connect-appkit-vue-0.15.0.tgz}
+    resolution: {integrity: sha512-obD7yJ2suYK0doDAuNTzRa63EmWVtiYKPvApm5cwU+qZrrEz1aK/c9CQgFGoPZXkUlQ9r8dFTYsDAuYrKfEYZw==, tarball: file:artifacts/naculus-connect-appkit-vue-0.15.0.tgz}
     version: 0.15.0
     peerDependencies:
       '@naculus/connect-appkit-core': ^0.15.0
@@ -308,11 +308,11 @@ packages:
       vue: ^3.5.0
 
   '@naculus/connect-appkit-wc@file:artifacts/naculus-connect-appkit-wc-0.15.0.tgz':
-    resolution: {integrity: sha512-ppTVDgavKreOicUcYBMftyZGtI4pQZCslr1RPbvsdTpQL+Aerb7z8rDSNaKnwDQH3bPLw1vBHW15cTCjR8RZlg==, tarball: file:artifacts/naculus-connect-appkit-wc-0.15.0.tgz}
+    resolution: {integrity: sha512-XEppxD9Rjr/WnZTGch4YI1CIGXQ8eEVoUSdyjUhZ0Tk1L33DlMuDl3dCir3ZXzZfwyxAmPvo0Icrp3Ke54WSJw==, tarball: file:artifacts/naculus-connect-appkit-wc-0.15.0.tgz}
     version: 0.15.0
 
   '@naculus/connect-core@file:artifacts/naculus-connect-core-0.15.0.tgz':
-    resolution: {integrity: sha512-c33dFDjLBLmLXHiUcsydqr17SWtK/xf5vb9zHJCznTov3klmUfuREo6/uZJITzOjL3ptXAaAcP8nP1t5ERZ95A==, tarball: file:artifacts/naculus-connect-core-0.15.0.tgz}
+    resolution: {integrity: sha512-Zbw8RvV1sp4y8ksHIwtwIYxOAaSl8PEVIxNdbBKkTyLEls8Cs4jfv2G3GctvHXpCqKYSqhN1IvJqq2h4DmsRkA==, tarball: file:artifacts/naculus-connect-core-0.15.0.tgz}
     version: 0.15.0
 
   '@naculus/connect-native@file:artifacts/naculus-connect-native-0.15.0.tgz':
@@ -344,7 +344,7 @@ packages:
         optional: true
 
   '@naculus/connect@file:artifacts/naculus-connect-0.15.0.tgz':
-    resolution: {integrity: sha512-6/X1D4M4rEeZ9EMGKpEWKng+FyEE3Tj3RCSUzOC7JV+dv5U7FUkeA+uN/o+cr+IjxkJ8fQy/IkM3TbZMst/GgA==, tarball: file:artifacts/naculus-connect-0.15.0.tgz}
+    resolution: {integrity: sha512-B9BEUIVHFpfl0GN4YudirOI3Ba4opkOW2CXdV72gdapvvjWZTdFfLCOvZmYA1PwrQ0IBuRqldTdUgolGXraCFQ==, tarball: file:artifacts/naculus-connect-0.15.0.tgz}
     version: 0.15.0
 
   '@naculus/connector-coinbase@file:artifacts/naculus-connector-coinbase-0.15.0.tgz':
@@ -356,7 +356,7 @@ packages:
     version: 0.15.0
 
   '@naculus/connector-evm-injected@file:artifacts/naculus-connector-evm-injected-0.15.0.tgz':
-    resolution: {integrity: sha512-wZzWmZmZNE/j9xzLSA2mqHz3Fd8CIRncGXfgi8Yics2wCQWvBOGMTbn0BCmk1fTtdRiFWOLXD6kTQOKc1oG/gQ==, tarball: file:artifacts/naculus-connector-evm-injected-0.15.0.tgz}
+    resolution: {integrity: sha512-+QTjPNTA1ZD6d3FRXY1DaAfR+BKfKXwjsa9lEa2VuZll0e+ERmrMvzI1Bgmgrw3yUSdNQw+AeJkyowiG5mNh0Q==, tarball: file:artifacts/naculus-connector-evm-injected-0.15.0.tgz}
     version: 0.15.0
 
   '@naculus/connector-passkeys@file:artifacts/naculus-connector-passkeys-0.15.0.tgz':
@@ -384,7 +384,7 @@ packages:
       '@solana/kit': ^8.0.0
 
   '@naculus/connector-solana@file:artifacts/naculus-connector-solana-0.15.0.tgz':
-    resolution: {integrity: sha512-meTFUcRXTBoouMTb0AOfRkrL3swK+u8MCW9NXSUT9zpuah0VbYMC0xmuerxA+S37lga64tF4rLr57Uah0CWXZQ==, tarball: file:artifacts/naculus-connector-solana-0.15.0.tgz}
+    resolution: {integrity: sha512-AP59Y3c3UZpM7xVZMn1tyl6kZn62tnnBn7nD6/FGDK1Vdyl6NmLkT/7QjUP3Pq5QPARr622gnztPTbS4w/MCyw==, tarball: file:artifacts/naculus-connector-solana-0.15.0.tgz}
     version: 0.15.0
 
   '@naculus/connector-wagmi@file:artifacts/naculus-connector-wagmi-0.15.0.tgz':
@@ -411,7 +411,7 @@ packages:
     version: 0.15.0
 
   '@naculus/siwx@file:artifacts/naculus-siwx-0.15.0.tgz':
-    resolution: {integrity: sha512-krVpLjVhY2p07svGbvIGPDrdsXqyAa/z/o+jtFBIyqJhH+Rr226UCegNCk8114X0HEWRpTrzgQYgnhl9Uc/o2g==, tarball: file:artifacts/naculus-siwx-0.15.0.tgz}
+    resolution: {integrity: sha512-B+L6fiLGicJ1kkLWl2zp/TuQmZUNeDJ+1P5TqJfMTty5mPDkN77fGDim7m/O8VVFhj0+XIp7nOfDTyeoY9Y4dA==, tarball: file:artifacts/naculus-siwx-0.15.0.tgz}
     version: 0.15.0
     peerDependencies:
       '@cosmjs/amino': '*'
@@ -426,7 +426,7 @@ packages:
         optional: true
 
   '@naculus/wallet-engine@file:artifacts/naculus-wallet-engine-0.15.0.tgz':
-    resolution: {integrity: sha512-URB4oHHY2cfk+rxv4vIS7QS/Q48KTk4dRptDSP8A0UUy7sQQFQS9Ev+HmGqIuQ5Hslc9zWh+padFze2U/IHgvA==, tarball: file:artifacts/naculus-wallet-engine-0.15.0.tgz}
+    resolution: {integrity: sha512-jHIfG7rmOnjOpMqPMTiSVOoIbhgmGkBcG2jmQfDBMnlXaMYnhw7rlHbgjHDUma/ta9Ff2Ch4Wrf+khEi/NNUlA==, tarball: file:artifacts/naculus-wallet-engine-0.15.0.tgz}
     version: 0.15.0
 
   '@noble/ciphers@1.3.0':

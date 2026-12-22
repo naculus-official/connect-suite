@@ -398,7 +398,7 @@ describe("createClient", () => {
    * through the connector is what makes it work for every namespace.
    */
   describe("onAccountsChanged dispatch", () => {
-    it("routes a WalletConnect session to the WalletConnect connector", () => {
+    it("routes a WalletConnect session to the WalletConnect connector", async () => {
       const client = createClient(defaultConfig);
       const session = {
         id: "wc-session",
@@ -407,6 +407,7 @@ describe("createClient", () => {
       } as any;
       const handler = vi.fn();
       client.onAccountsChanged!(session, handler);
+      await client.connector.connect(); // the connector loads lazily
       expect(mockWalletConnectConnector.onAccountsChanged).toHaveBeenCalledWith(
         session,
         handler,
@@ -443,7 +444,7 @@ describe("createClient", () => {
       expect(() => unsubscribe()).not.toThrow();
     });
 
-    it("passes the connector's unsubscribe through", () => {
+    it("passes the connector's unsubscribe through", async () => {
       const unsubscribe = vi.fn();
       mockWalletConnectConnector.onAccountsChanged.mockReturnValueOnce(
         unsubscribe,
@@ -454,11 +455,13 @@ describe("createClient", () => {
         walletType: "walletconnect",
         namespaces: {},
       } as any;
-      client.onAccountsChanged!(session, vi.fn())();
+      const off = client.onAccountsChanged!(session, vi.fn());
+      await client.connector.connect(); // the connector loads lazily
+      off();
       expect(unsubscribe).toHaveBeenCalled();
     });
 
-    it("routes chain changes the same way", () => {
+    it("routes chain changes the same way", async () => {
       const client = createClient(defaultConfig);
       const session = {
         id: "wc-session",
@@ -467,6 +470,7 @@ describe("createClient", () => {
       } as any;
       const handler = vi.fn();
       client.onChainChanged!(session, handler);
+      await client.connector.connect(); // the connector loads lazily
       expect(mockWalletConnectConnector.onChainChanged).toHaveBeenCalledWith(
         session,
         handler,
@@ -487,10 +491,11 @@ describe("createClient — React Native wiring", () => {
     );
     const signClient = { core: {} };
     const openUrl = vi.fn();
-    createClient({
+    const created = createClient({
       ...defaultConfig,
       walletConnect: { client: signClient, openUrl },
     });
+    await created.connector.connect(); // the connector loads lazily
     expect(createWalletConnectConnector).toHaveBeenCalledWith(
       expect.objectContaining({ client: signClient, openUrl }),
     );
@@ -500,7 +505,8 @@ describe("createClient — React Native wiring", () => {
     const { createWalletConnectConnector } = await import(
       "@naculus/connector-walletconnect"
     );
-    createClient(defaultConfig);
+    const created = createClient(defaultConfig);
+    await created.connector.connect(); // the connector loads lazily
     const arg = vi.mocked(createWalletConnectConnector).mock.calls[0]?.[0];
     expect(arg).not.toHaveProperty("client");
     expect(arg).not.toHaveProperty("openUrl");

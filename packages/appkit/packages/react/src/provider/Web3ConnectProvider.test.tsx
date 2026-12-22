@@ -507,3 +507,23 @@ describe("AppkitConnectButton", () => {
     expect(mockClient.startPairing).not.toHaveBeenCalled();
   });
 });
+
+describe("Web3ConnectProvider — passphrasePrompt forwarding", () => {
+  it("forwards config.passphrasePrompt into createClient", async () => {
+    const { createClient } = await import("../client");
+    vi.mocked(createClient).mockClear();
+    render(
+      <Web3ConnectProvider
+        config={
+          { ...baseConfig, enableEmbedded: true, passphrasePrompt: true } as any
+        }
+        autoConnect={false}
+      >
+        <div />
+      </Web3ConnectProvider>,
+    );
+    expect(createClient).toHaveBeenCalledWith(
+      expect.objectContaining({ passphrasePrompt: true, enableEmbedded: true }),
+    );
+  });
+});

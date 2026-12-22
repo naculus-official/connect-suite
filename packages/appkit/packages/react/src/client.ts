@@ -14,10 +14,8 @@ import type {
 import { eip6963Connector } from "@naculus/connector-evm-injected";
 import type PasskeysConnectorImpl from "@naculus/connector-passkeys";
 import { PassphraseGate } from "@naculus/connect-core";
-import {
-  createWalletConnectConnector,
-  type WalletConnectConnector,
-} from "@naculus/connector-walletconnect";
+import type { WalletConnectConnector } from "@naculus/connector-walletconnect";
+import { createLazyWalletConnectConnector } from "./lazy/walletconnect";
 
 /** App-supplied WalletConnect pieces (see `ClientConfig.walletConnect`). */
 export type NativeWalletConnectOptions = {
@@ -118,6 +116,11 @@ export interface Web3Client {
    * on. Null otherwise, including when the app supplies its own callback.
    */
   passphraseGate: PassphraseGate | null;
+  /**
+   * Whether the embedded wallet has any passphrase source (the gate or an
+   * app-supplied one). An explicit false means no restore on mount.
+   */
+  hasEmbeddedPassphrase?: boolean;
   /** Solana JSON-RPC endpoint from config, or null when none was given. */
   solanaRpcUrl: string | null;
   /** The Solana injected wallet connector if enabled */
@@ -223,7 +226,7 @@ export function createClient(config: ClientConfig): Web3Client {
   // accessor; provider hooks use the client carried by context.
   let clientRef: Web3Client | null = null;
 
-  const connector = createWalletConnectConnector({
+  const connector = createLazyWalletConnectConnector({
     projectId: config.projectId,
     metadata: config.metadata,
     ...(config.walletConnect?.client
@@ -343,6 +346,8 @@ export function createClient(config: ClientConfig): Web3Client {
 
   const client: Web3Client = {
     connector,
+    hasEmbeddedPassphrase:
+      !!_passphraseGate || !!config.embeddedConfig?.encryptionPassphrase,
     get embeddedConnector() {
       return _embeddedConnector;
     },
