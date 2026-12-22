@@ -50,10 +50,10 @@ import {
 import { sepolia } from 'viem/chains'
 
 export const ZERODEV_SEPOLIA_CHAIN_ID = 11155111
-export const ZERODEV_APPROVAL_STORAGE_PREFIX = 'senderpay_zerodev_7702_v1'
+export const ZERODEV_APPROVAL_STORAGE_PREFIX = 'naculus_zerodev_7702_v1'
 
 /** Product-claim boundary for this proof. */
-export const SENDERPAY_7702_PROOF_SCOPE = Object.freeze({
+export const ZERODEV_7702_PROOF_SCOPE = Object.freeze({
   boundedPayment: true,
   ownerApprovedPermissionSetup: true,
   promptlessSessionExecution: true,
@@ -131,7 +131,7 @@ type PreparedRuntime = {
 }
 
 type AdapterPayload = PreparedRuntime & {
-  kind: 'senderpay-zerodev-7702-v1'
+  kind: 'naculus-zerodev-7702-v1'
   policyId: string
   transaction: SessionKeyTransaction
 }
@@ -994,7 +994,7 @@ export function createZeroDev7702Adapter(args: {
       }
       const payload: AdapterPayload = {
         ...runtime,
-        kind: 'senderpay-zerodev-7702-v1',
+        kind: 'naculus-zerodev-7702-v1',
         policyId: policy.id,
         transaction: authoritativeTransaction,
       }
@@ -1006,7 +1006,7 @@ export function createZeroDev7702Adapter(args: {
     },
     async broadcast({ policy, prepared, signature }) {
       const payload = prepared.payload as Partial<AdapterPayload> | null
-      if (!payload || payload.kind !== 'senderpay-zerodev-7702-v1' || payload.policyId !== policy.id) {
+      if (!payload || payload.kind !== 'naculus-zerodev-7702-v1' || payload.policyId !== policy.id) {
         throw new Error('ZeroDev prepared payload is missing or bound to another policy.')
       }
       const runtime = payload as AdapterPayload
