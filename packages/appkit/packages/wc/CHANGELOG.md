@@ -1,5 +1,11 @@
 # @naculus/connect-appkit-wc
 
+## 0.16.0
+
+### Patch Changes
+
+- Fix embedded wallet connect: the WalletConnect connector is now lazy-loaded behind a proxy, passphrasePrompt is forwarded to createClient, the mount-time embedded restore is skipped when no passphrase source exists, and the client bundle now fits its size budget.
+
 ## 0.15.0 — 2026-10-26
 
 - Version bump only.

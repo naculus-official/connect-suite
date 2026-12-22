@@ -8,4 +8,10 @@ export default defineConfig({
   sourcemap: true,
   clean: true,
   external: [/^@naculus\//],
+  // Whitespace and syntax only: identifiers (class and function names) stay
+  // readable in stack traces, and the output stays tree-shakeable.
+  esbuildOptions(options) {
+    options.minifyWhitespace = true;
+    options.minifySyntax = true;
+  },
 });

@@ -1,5 +1,20 @@
 # @naculus/connect-appkit-ui
 
+## 0.16.0
+
+### Minor Changes
+
+- Add a fail-closed session-key rail check and expose re-grant-needed states in the framework hooks and authorization UI.
+
+### Patch Changes
+
+- Fix embedded wallet connect: the WalletConnect connector is now lazy-loaded behind a proxy, passphrasePrompt is forwarded to createClient, the mount-time embedded restore is skipped when no passphrase source exists, and the client bundle now fits its size budget.
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @naculus/connect-appkit-core@0.16.0
+  - @naculus/connect-appkit-react@0.16.0
+
 ## 0.15.0 — 2026-10-26
 
 - Version bump only: connect-lib dependency range moves to `^0.15.0`.
