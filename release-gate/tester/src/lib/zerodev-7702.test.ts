@@ -9,7 +9,7 @@ import {
 import { recoverMessageAddress } from 'viem'
 import { privateKeyToAccount } from 'viem/accounts'
 import {
-  SENDERPAY_7702_PROOF_SCOPE,
+  ZERODEV_7702_PROOF_SCOPE,
   loadZeroDev7702Approval,
   parseZeroDevRpcUrl,
   revokeZeroDev7702Permission,
@@ -33,7 +33,7 @@ const session = '0x1111111111111111111111111111111111111111' as const
 const executor = '0xd6cedde84be40893d153be9d467cd6ad37875b28' as const
 const hash = `0x${'ab'.repeat(32)}` as const
 
-test.describe('SenderPay ZeroDev EIP-7702 proof boundary', () => {
+test.describe('ZeroDev EIP-7702 proof boundary', () => {
   test('fails closed for missing and unsafe RPC configuration', () => {
     expect(() => parseZeroDevRpcUrl(undefined)).toThrow(/VITE_ZERODEV_RPC is missing/)
     expect(() => parseZeroDevRpcUrl('zerodev.example')).toThrow(/absolute URL/)
@@ -74,7 +74,7 @@ test.describe('SenderPay ZeroDev EIP-7702 proof boundary', () => {
   })
 
   test('does not claim recurring subscription support', () => {
-    expect(SENDERPAY_7702_PROOF_SCOPE).toEqual({
+    expect(ZERODEV_7702_PROOF_SCOPE).toEqual({
       boundedPayment: true,
       ownerApprovedPermissionSetup: true,
       promptlessSessionExecution: true,
@@ -146,7 +146,7 @@ test.describe('SenderPay ZeroDev EIP-7702 proof boundary', () => {
   })
 })
 
-test.describe('SenderPay on-chain revocation boundary', () => {
+test.describe('ZeroDev on-chain revocation boundary', () => {
   const boundedScope = {
     mode: 'offchain' as const,
     allowedChainIds: [11155111],
