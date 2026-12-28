@@ -745,6 +745,7 @@ export class SessionKeyManager {
       stored.accumulatedValue,
       stored.accumulatedGas,
       stored.accumulatedTokenSpends,
+      stored.periodUsage,
     );
   }
 
@@ -763,6 +764,9 @@ export class SessionKeyManager {
       if (!stored) {
         throw createSessionKeyError("session_key_not_found", sessionId);
       }
+      // A revoked or expired key is not brought back by a new signature:
+      // reauthorizing means a new key with its own scope and budget.
+      this.validateSessionStatus(stored);
       if (
         authorization.type !== stored.scope.mode ||
         !isValidAddress(authorization.signerAddress, "eip155") ||
@@ -1711,6 +1715,15 @@ export class SessionKeyManager {
       throw createSessionKeyError("session_key_expired", stored.id);
     }
 
+    // Only "active" signs. A record with a missing or unknown status is
+    // damaged or from another release, and neither is a permission.
+    if (stored.status !== "active") {
+      throw createSessionKeyError(
+        "session_key_invalid_input",
+        "The stored session key has no recognizable status",
+      );
+    }
+
     if (!hasValidSessionKeyRails(stored.scope.rails)) {
       throw createSessionKeyError(
         "session_key_scope_exceeded",
@@ -1720,7 +1733,8 @@ export class SessionKeyManager {
 
     // Auto-expire if past expiry
     const nowSec = Math.floor(Date.now() / 1000);
-    if (stored.scope.expiry <= nowSec) {
+    // Written so that a missing or NaN expiry counts as expired, not endless.
+    if (!(stored.scope.expiry > nowSec)) {
       // Update stored status to expired (fire-and-forget)
       this.storage.updateStatus(stored.id, "expired").catch(() => {});
       throw createSessionKeyError("session_key_expired", stored.id);
@@ -2133,23 +2147,16 @@ export class SessionKeyManager {
   private async refreshCache(): Promise<StoredSessionKey[]> {
     const keys = await this.storage.loadAll();
     const nowSec = Math.floor(Date.now() / 1000);
-    let changed = false;
 
     for (const key of keys) {
-      if (key.status === "active" && key.scope.expiry <= nowSec) {
+      if (key.status === "active" && !(key.scope.expiry > nowSec)) {
         key.status = "expired";
-        changed = true;
+        // The status alone: writing this whole snapshot back would undo
+        // whatever another tab stored since it was read. A key removed in
+        // the meantime needs no update.
+        await this.storage.updateStatus(key.id, "expired").catch(() => {});
       }
       this.cache.set(key.id, key);
-    }
-
-    if (changed) {
-      // Persist expired status updates
-      for (const key of keys) {
-        if (key.status === "expired") {
-          await this.storage.save(key);
-        }
-      }
     }
 
     return keys;

@@ -15,6 +15,9 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Fixed
 
+- **A revoked or expired session key cannot be authorized again** (`@naculus/connect-core`) — `setAuthorization` now refuses it (`session_key_revoked` / `session_key_expired`), as `attachDelegation` already did. Grant again by creating a new key. A late expiry update no longer replaces the `revoked` status.
+- **`checkSessionScope` counts what was already spent in the period** (`@naculus/connect-core`) — it reported `valid: true` for a payment over the period limit that signing then refused.
+- **Damaged session key records fail closed** (`@naculus/connect-core`) — a stored key with a missing or unknown status, or without a valid expiry, no longer signs.
 - **A version 1 wallet made with a custom `derivationPath` opens again** (`@naculus/wallet-engine`) — version 1 records never stored their path, and `load()` assumed the default one, so the wallet was refused as an address mismatch. The configured path is now tried as well; the stored address still has to match.
 - **Damaged and newer wallet records fail with a `WalletError`** (`@naculus/wallet-engine`) — a truncated or malformed encrypted record, or one that the key store cannot open, throws `decryption_failed` instead of a raw `TypeError`, and a record from a newer release says so instead of blaming the passphrase. The stored record is never changed.
 - **A restored wallet sees only its own session keys** (`@naculus/wallet-engine`) — `listSessions`, `revokeSession` and `sendWithSession` ignore keys authorized by another wallet on the same device (`session_not_found`).

@@ -435,6 +435,9 @@ export class SessionKeyStorage {
 
   /**
    * Update the status of a session key (active → revoked / expired).
+   *
+   * Revocation is final: a late expiry update, which runs without the key
+   * lock, must not replace the record that the user withdrew the key.
    */
   async updateStatus(
     id: string,
@@ -446,6 +449,7 @@ export class SessionKeyStorage {
       if (!key) {
         throw createSessionKeyError("session_key_not_found", id);
       }
+      if (key.status === "revoked") return;
       key.status = status;
       await this.persistAll(keys);
     });
