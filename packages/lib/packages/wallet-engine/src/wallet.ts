@@ -376,6 +376,10 @@ export function migrateWalletData(raw: unknown): WalletData | null {
     return record as WalletData;
   }
 
+  // Any other version is a layout this release does not know. Reading it as
+  // version 1 because two field names happen to match would be a guess.
+  if (record.version !== undefined) return null;
+
   if (
     typeof record.privateKey !== "string" ||
     typeof record.address !== "string"
@@ -1073,8 +1077,19 @@ export class PocketWallet {
     // Keep an explicitly imported wallet when storage has nothing to restore.
     if (!raw) return this.data !== null;
 
+    const storedVersion = (raw as { version?: unknown }).version;
+    if (typeof storedVersion === "number" && storedVersion > 2) {
+      throw new WalletError(
+        "invalid_key",
+        `Stored wallet uses record version ${storedVersion}, which this release cannot read. Update the app; the record was not changed.`,
+      );
+    }
     const data = migrateWalletData(raw);
-    if (!data || data.accounts.length === 0) {
+    if (
+      !data ||
+      data.accounts.length === 0 ||
+      !data.accounts.some((a) => a?.namespace === data.activeNamespace)
+    ) {
       throw new WalletError("invalid_key", "Stored wallet data is malformed.");
     }
 
@@ -1097,7 +1112,7 @@ export class PocketWallet {
     const storedAccounts = data.accounts;
     const namespaces = new Set<string>();
     for (const account of storedAccounts) {
-      if (account.namespace !== "eip155" && account.namespace !== "solana") {
+      if (account?.namespace !== "eip155" && account?.namespace !== "solana") {
         throw new WalletError(
           "invalid_key",
           "Stored wallet contains an unknown account namespace.",
@@ -1114,11 +1129,27 @@ export class PocketWallet {
     const storedEvm = storedAccounts.find(
       (account) => account.namespace === "eip155",
     );
-    const evmPath = storedEvm?.derivationPath ?? this.cfg.derivationPath;
-    let derivedAccounts: WalletAccount[];
+    // Version 1 never recorded its path, so migration can only assume the
+    // default. A wallet made with a configured path is found by trying that
+    // too; the stored address below decides, so a wrong path cannot pass.
+    const evmPaths = [
+      ...new Set([
+        storedEvm?.derivationPath ?? this.cfg.derivationPath,
+        ...(storedVersion === undefined ? [this.cfg.derivationPath] : []),
+      ]),
+    ];
+    let derivedAccounts: WalletAccount[] = [];
     const seed = await bip39.mnemonicToSeed(data.mnemonic);
     try {
-      derivedAccounts = await accountsFromSeed(seed, evmPath);
+      for (const path of evmPaths) {
+        derivedAccounts = await accountsFromSeed(seed, path);
+        const evm = derivedAccounts.find((a) => a.namespace === "eip155");
+        if (
+          evm?.address.toLowerCase() ===
+          String(storedEvm?.address).toLowerCase()
+        )
+          break;
+      }
     } catch {
       throw new WalletError(
         "invalid_key",
@@ -2545,10 +2576,18 @@ export class PocketWallet {
 
   /**
    * List this wallet's session keys.
+   *
+   * Only keys this wallet's EVM account authorized. The records outlive a
+   * wallet, so after another phrase is restored on the same device the store
+   * still holds the previous owner's keys, sealed under their seed.
    */
   async listSessions(): Promise<SessionKeyInfo[]> {
-    if (!this.data?.mnemonic) return [];
-    return (await this._getSessionMgr()).listSessions();
+    const owner = this.account("eip155")?.address.toLowerCase();
+    if (!this.data?.mnemonic || !owner) return [];
+    const sessions = await (await this._getSessionMgr()).listSessions();
+    return sessions.filter(
+      (item) => item.signerAddress.toLowerCase() === owner,
+    );
   }
 
   /**
@@ -2556,6 +2595,12 @@ export class PocketWallet {
    * Marks it as revoked (retains record for audit trail).
    */
   async revokeSession(sessionId: string): Promise<void> {
+    if (!(await this.listSessions()).some((item) => item.id === sessionId)) {
+      throw new WalletError(
+        "session_not_found",
+        `Session key '${sessionId}' not found.`,
+      );
+    }
     return (await this._getSessionMgr()).revokeSession(sessionId);
   }
 
@@ -2587,7 +2632,7 @@ export class PocketWallet {
       );
     const configuredChainId = this.assertConfiguredChain(tx);
     const mgr = await this._getSessionMgr();
-    const info = (await mgr.listSessions()).find(
+    const info = (await this.listSessions()).find(
       (item) => item.id === sessionId,
     );
     if (!info) {

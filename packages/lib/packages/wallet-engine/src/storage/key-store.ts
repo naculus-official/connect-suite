@@ -110,6 +110,12 @@ export class KeyStoreStorageAdapter implements StorageAdapter {
       return JSON.parse(
         decoder.decode(aesGcmOpen(key, fromBase64(sealed), this.aad)),
       ) as WalletData;
+    } catch (error) {
+      throw new WalletError(
+        "decryption_failed",
+        "The stored wallet record does not open: it is damaged or was sealed under another key.",
+        error,
+      );
     } finally {
       key.fill(0);
     }

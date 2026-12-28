@@ -15,6 +15,9 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Fixed
 
+- **A version 1 wallet made with a custom `derivationPath` opens again** (`@naculus/wallet-engine`) — version 1 records never stored their path, and `load()` assumed the default one, so the wallet was refused as an address mismatch. The configured path is now tried as well; the stored address still has to match.
+- **Damaged and newer wallet records fail with a `WalletError`** (`@naculus/wallet-engine`) — a truncated or malformed encrypted record, or one that the key store cannot open, throws `decryption_failed` instead of a raw `TypeError`, and a record from a newer release says so instead of blaming the passphrase. The stored record is never changed.
+- **A restored wallet sees only its own session keys** (`@naculus/wallet-engine`) — `listSessions`, `revokeSession` and `sendWithSession` ignore keys authorized by another wallet on the same device (`session_not_found`).
 - **`ConnectorManager` keeps a session with the provider that issued it** (`@naculus/connect-core`) — `reconnect` now goes to the connector named in the session instead of whichever is active; unregistering the active connector drops its session; `disconnect` forgets the session even when the wallet fails to answer; and a connector registered under a name other than its own `id` is found again.
 - **`ConnectorManager.signMessage` works the same on every provider** (`@naculus/connect-core`) — the account is forwarded as both `account` and `address` (WalletConnect and Coinbase read only `address`) and refused with `invalid_input` when the session does not hold it.
 - **Missing sessions and unsupported operations are typed** (`@naculus/connect-core`) — `ConnectorManager` throws `WalletError` `no_active_session` / `method_unsupported` where it threw a plain `Error`. The messages are unchanged.

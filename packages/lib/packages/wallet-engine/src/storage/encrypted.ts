@@ -126,6 +126,38 @@ function isV2(enc: unknown): enc is EncryptedRecordV2 {
   );
 }
 
+/**
+ * A damaged record, reported the same way as a wrong key: the wallet cannot
+ * be opened, and nothing about the stored bytes has been changed.
+ */
+function malformedRecord(): WalletError {
+  return new WalletError(
+    "decryption_failed",
+    "Encrypted wallet data is missing or corrupted",
+  );
+}
+
+function isHex(value: unknown): value is string {
+  return typeof value === "string" && /^(?:[0-9a-f]{2})+$/i.test(value);
+}
+
+/** Far above any count this package writes; stops a damaged one from hanging. */
+const MAX_KEY_ITERATIONS = 10_000_000;
+
+function isWrapEntry(value: unknown): value is WrapEntry {
+  if (!value || typeof value !== "object") return false;
+  const { salt, iv, key, iterations } = value as Record<string, unknown>;
+  return (
+    isHex(salt) &&
+    isHex(iv) &&
+    isHex(key) &&
+    (iterations === undefined ||
+      (Number.isInteger(iterations) &&
+        (iterations as number) > 0 &&
+        (iterations as number) <= MAX_KEY_ITERATIONS))
+  );
+}
+
 // ── Adapter ───────────────────────────────────────────────────────
 
 export interface EncryptedStorageOptions {
@@ -253,7 +285,17 @@ export class EncryptedStorageAdapter implements StorageAdapter {
       );
     }
 
+    const version = (encrypted as { v?: unknown }).v;
+    if (typeof version === "number" && version > 2) {
+      throw new WalletError(
+        "decryption_failed",
+        `This wallet was saved in storage format ${version}, which this release cannot read. Update the app; the record was not changed.`,
+      );
+    }
+    const { iv, ciphertext, salt } = encrypted as Record<string, unknown>;
+    if (!isHex(iv) || !isHex(ciphertext)) throw malformedRecord();
     if (isV2(encrypted)) return this.loadV2(encrypted);
+    if (version !== undefined || !isHex(salt)) throw malformedRecord();
     return this.loadV1(encrypted as EncryptedRecordV1);
   }
 
@@ -298,8 +340,9 @@ export class EncryptedStorageAdapter implements StorageAdapter {
     // that needs no typing. A failure here falls through to the passphrase
     // rather than stopping, so a replaced or unavailable authenticator does
     // not lock a user out of a record the passphrase still opens.
+    // A damaged PRF wrap is skipped for the same reason.
     const prfWrap = enc.wraps.prf;
-    if (prfWrap) {
+    if (isWrapEntry(prfWrap)) {
       const salt = hex2buf(prfWrap.salt);
       this.prfSalt = salt;
       const key = await this.prfKeyFor(salt);
@@ -331,6 +374,7 @@ export class EncryptedStorageAdapter implements StorageAdapter {
         "This wallet is sealed to a passkey that is not available here, and has no passphrase fallback",
       );
     }
+    if (!isWrapEntry(passWrap)) throw malformedRecord();
     const passphrase = await this.getPassphrase();
     const key = await deriveKey(
       passphrase,
