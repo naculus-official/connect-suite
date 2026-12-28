@@ -15,6 +15,9 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Fixed
 
+- **`ConnectorManager` keeps a session with the provider that issued it** (`@naculus/connect-core`) — `reconnect` now goes to the connector named in the session instead of whichever is active; unregistering the active connector drops its session; `disconnect` forgets the session even when the wallet fails to answer; and a connector registered under a name other than its own `id` is found again.
+- **`ConnectorManager.signMessage` works the same on every provider** (`@naculus/connect-core`) — the account is forwarded as both `account` and `address` (WalletConnect and Coinbase read only `address`) and refused with `invalid_input` when the session does not hold it.
+- **Missing sessions and unsupported operations are typed** (`@naculus/connect-core`) — `ConnectorManager` throws `WalletError` `no_active_session` / `method_unsupported` where it threw a plain `Error`. The messages are unchanged.
 - **A user rejection of a chain switch is reported as `chain_switch_rejected`** (`@naculus/connector-evm-injected`) — EIP-1193 code 4001 (top-level or in `data.originalError`) from `wallet_switchEthereumChain` now maps to `chain_switch_rejected` instead of `chain_unsupported`. Other errors keep their mapping.
 - **Injected EVM `switchChain` verifies the wallet moved before updating the session** (`@naculus/connector-evm-injected`) — after `wallet_switchEthereumChain`, the connector reads `eth_chainId` (up to 3 attempts, 250 ms apart) and throws `chain_mismatch` if the wallet is still on the old chain. The session is updated only on a match.
 - **Batch signing for Wallet Standard wallets that register only `solana:signTransaction`** (`@naculus/connector-solana`) — `roles.signer.signAllTransactions` is now exposed and sends the batch as one approval through the variadic `signTransaction` feature instead of one approval per transaction.

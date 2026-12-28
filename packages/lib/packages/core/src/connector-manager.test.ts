@@ -194,6 +194,140 @@ describe("ConnectorManager", () => {
   });
 });
 
+describe("ConnectorManager keeps a session with its own provider", () => {
+  const ALICE = `0x${"a1".repeat(20)}`;
+  const BOB = `0x${"b0".repeat(20)}`;
+
+  it("reconnects through the provider the session names, not the active one", async () => {
+    const manager = createConnectorManager();
+    const external = createMockConnector("external");
+    const embedded = createMockConnector("embedded");
+    external.reconnect = vi.fn(async (session) => session);
+    embedded.reconnect = vi.fn(async (session) => session);
+    manager.register("external", external);
+    manager.register("embedded", embedded);
+
+    const session = { ...(await manager.connect("external")), topic: "t" };
+    await manager.connect("embedded");
+    await manager.reconnect(session);
+
+    expect(external.reconnect).toHaveBeenCalledOnce();
+    expect(embedded.reconnect).not.toHaveBeenCalled();
+    expect(manager.getActive()).toBe(external);
+  });
+
+  it("still uses the active provider for a record without a connector id", async () => {
+    const manager = createConnectorManager();
+    const external = createMockConnector("external");
+    external.reconnect = vi.fn(async (session) => session);
+    manager.register("external", external);
+    const session = { ...(await manager.connect("external")), topic: "t" };
+    delete session.connectorId;
+
+    const restored = await manager.reconnect(session);
+    expect(external.reconnect).toHaveBeenCalledOnce();
+    expect(restored.connectorId).toBe("external");
+  });
+
+  it("addresses a provider by the name it was registered under", async () => {
+    const manager = createConnectorManager();
+    const connector = createMockConnector("vendor-id");
+    manager.register("my-wallet", connector);
+
+    const session = await manager.connect("my-wallet");
+    expect(session.connectorId).toBe("my-wallet");
+    expect(manager.getActive()).toBe(connector);
+    expect(() => manager.adopt(session)).not.toThrow();
+  });
+
+  it("drops the session when its provider is unregistered", async () => {
+    const manager = createConnectorManager();
+    manager.register("external", createMockConnector("external"));
+    await manager.connect("external");
+    manager.unregister("external");
+    expect(manager.getActiveSession()).toBeNull();
+  });
+
+  it("forgets the session even when the wallet fails to disconnect", async () => {
+    const manager = createConnectorManager();
+    const connector = createMockConnector("external");
+    connector.disconnect = vi.fn(async () => {
+      throw new Error("relay down");
+    });
+    manager.register("external", connector);
+    await manager.connect("external");
+
+    await expect(manager.disconnect()).rejects.toThrow("relay down");
+    expect(manager.getActiveSession()).toBeNull();
+    expect(manager.getActive()).toBeUndefined();
+  });
+
+  it("reports unsupported operations with one error code", async () => {
+    const manager = createConnectorManager();
+    manager.register("bare", createMockConnector("bare"));
+    const session = await manager.connect("bare");
+    const calls: Array<() => Promise<unknown>> = [
+      () => manager.signMessage({ message: "hi" }),
+      () => manager.sendTransaction({}),
+      () => manager.switchChain("eip155:1"),
+      () => manager.sendCalls(session, []),
+      () => manager.getCapabilities(session),
+    ];
+    for (const call of calls) {
+      await expect(call()).rejects.toMatchObject({
+        name: "WalletError",
+        code: "method_unsupported",
+      });
+    }
+    await manager.disconnect();
+    for (const call of calls) {
+      await expect(call()).rejects.toMatchObject({
+        name: "WalletError",
+        code: "no_active_session",
+      });
+    }
+  });
+
+  it("signs only for accounts the session holds", async () => {
+    const manager = createConnectorManager();
+    const connector = createMockConnector("external");
+    const connect = connector.connect;
+    connector.connect = async () => {
+      const session = await connect();
+      session.namespaces.eip155.accounts = [
+        `eip155:1:${ALICE}`,
+        `eip155:1:${BOB}`,
+      ];
+      return session;
+    };
+    const signMessage = vi.fn(
+      async (_session: unknown, _input: unknown) => "0x",
+    );
+    connector.signMessage = signMessage;
+    manager.register("external", connector);
+    await manager.connect("external");
+
+    const stranger = `0x${"cc".repeat(20)}`;
+    for (const account of [stranger, `eip155:137:${ALICE}`]) {
+      await expect(
+        manager.signMessage({ message: "hi", account }),
+      ).rejects.toMatchObject({ code: "invalid_input" });
+    }
+    expect(signMessage).not.toHaveBeenCalled();
+
+    await manager.signMessage({
+      message: "hi",
+      account: ALICE.toUpperCase().replace("0X", "0x"),
+    });
+    await manager.signMessage({ message: "hi", account: `eip155:1:${BOB}` });
+    expect(signMessage.mock.calls[1][1]).toMatchObject({ address: BOB });
+
+    // Two accounts and none named: the wallet decides, nothing is guessed.
+    await manager.signMessage({ message: "hi" });
+    expect(signMessage.mock.calls[2][1]).toEqual({ message: "hi" });
+  });
+});
+
 describe("createConnectorManager", () => {
   it("should create manager with config", () => {
     const manager = createConnectorManager({ autoSelect: false });
