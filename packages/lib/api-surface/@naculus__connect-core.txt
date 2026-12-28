@@ -31,7 +31,7 @@
   AutoReconnectManager
   type BalanceChange
   BASE_TOKENS
-  type BatchCall
+  BatchCall
   type BoundChannel
   buildApproveDelegateTransaction
   buildCallData
@@ -49,8 +49,8 @@
   type Caip10Account
   caip2ToHexChain
   type Call
-  type CallsStatus
-  type CallsStatusCode
+  CallsStatus
+  CallsStatusCode
   type CapabilityQueryable
   type CaveatOptions
   caveatsFromScope
@@ -62,7 +62,7 @@
   type ChannelCapability
   type ChannelMintAccount
   type ChannelPdaInput
-  type ChannelSettlementExpected
+  ChannelSettlementExpected
   type ChannelVoucher
   type ChannelVoucherKeyConfig
   type ChannelVoucherKeyInfo
@@ -70,6 +70,7 @@
   type ChannelVoucherKeyStatus
   type ChannelVoucherPolicy
   chooseExecutionStrategy
+  classifyFailedSend
   clearAutoDetectCache
   clearChainFeeEstimators
   compareSimulationVsActual
@@ -85,11 +86,11 @@
   type ConnectorId
   ConnectorManager
   type ConnectorManagerConfig
-  type ConnectorSupport
+  ConnectorSupport
   createAutoReconnectManager
   createConnectorManager
   createEmptySession
-  type CreateEmptySessionInput
+  CreateEmptySessionInput
   createPaymasterService
   createSessionError
   createSessionKeyError
@@ -111,14 +112,14 @@
   DEFAULT_VERIFICATION_GAS_LIMIT
   DEFAULT_XRPL_NETWORK
   delegateAccount
-  type DelegateAccountInput
+  DelegateAccountInput
   DELEGATION_FRAMEWORK
   DELEGATION_FRAMEWORK_CHAIN_IDS
   DELEGATION_PREFIX
-  type DelegationAuthorizationRequest
+  DelegationAuthorizationRequest
   delegationHash
   delegationSigningDigest
-  type DelegationStatus
+  DelegationStatus
   delegationTypedData
   deriveChannelPda
   describeTimeline
@@ -135,7 +136,7 @@
   EIP155_PUBLIC_RPC_URLS
   EIP155_SEPOLIA
   eip155Reference
-  type Eip3009SettlementExpected
+  Eip3009SettlementExpected
   encodeChannelVoucher
   encodeGasFees
   encodeGasLimits
@@ -170,6 +171,7 @@
   type ExecutionStrategy
   extractAccounts
   extractAccountsFromPermissions
+  type FailedSendOutcome
   FEE_ERROR_MESSAGES
   type FeeEstimationConfig
   FeeEstimationError
@@ -195,6 +197,7 @@
   getLatestBlockhash
   getMethodsFromNamespaces
   getNativeTokenPriceUsd
+  getPartialSendDetails
   getPermissions
   getRpcUrl
   getSignatureStatus
@@ -241,11 +244,11 @@
   NameResolver
   type NameResolverConfig
   type NameResult
-  type Namespace
+  Namespace
   NAMESPACE_EIP155
   NAMESPACE_SOLANA
   NAMESPACE_XRPL
-  type NamespaceCapabilities
+  NamespaceCapabilities
   namespaceOf
   type NativeTokenPriceOptions
   NO_CAPABILITIES
@@ -270,6 +273,7 @@
   parseSol
   parseSolanaTransaction
   parseUnits
+  type PartialSendDetails
   PassphraseCancelledError
   PassphraseGate
   type PassphraseIntent
@@ -290,11 +294,11 @@
   type PermissionsRequest
   type PersistedSessionData
   planExecution
-  type Platform
+  Platform
   POLYGON_TOKENS
-  type PreparedDelegationAuthorization
+  PreparedDelegationAuthorization
   prepareDelegationAuthorization
-  type PrepareDelegationInput
+  PrepareDelegationInput
   type Rail
   readAtomicSupport
   readDelegation
@@ -329,15 +333,16 @@
   type ScopeCheckResult
   scopeRequestFrom
   type SealChannelTransaction
-  type SelfDelegationRequest
-  type SendCallsOptions
+  SelfDelegationRequest
+  sendCallsInOrder
+  SendCallsOptions
   sendUserOperation
   type SendUserOpOptions
-  type SentDelegation
+  SentDelegation
   SESSION_ERROR_MESSAGES
   SESSION_KEY_ERROR_MESSAGES
   SESSION_TIMEOUT_MS
-  type SessionChange
+  SessionChange
   type SessionErrorCode
   type SessionEvent
   SessionEventEmitter
@@ -358,20 +363,20 @@
   type SessionKeyTypedDataRequest
   SessionManager
   type SessionManagerConfig
-  type SessionNamespace
+  SessionNamespace
   SessionPersistence
-  type SessionScopeNamespaceRequest
-  type SessionScopeRequest
-  type SessionStorage
+  SessionScopeNamespaceRequest
+  SessionScopeRequest
+  SessionStorage
   SessionStorageAdapter
   setLogLevel
   setLogSink
   setPlatformOverride
-  type SettlementRpc
-  type SettlementVerification
+  SettlementRpc
+  SettlementVerification
   type SignedAuthorization
   type SignedChannelVoucher
-  type SignedDelegationAuthorization
+  SignedDelegationAuthorization
   signUserOperation
   signUserOperationV06
   signVoucher
@@ -409,7 +414,7 @@
   type SolanaSessionKeyStatus
   type SolanaSessionPayment
   solanaTransactionId
-  type SolanaTransferSettlementExpected
+  SolanaTransferSettlementExpected
   type SpendPeriodUsage
   type SpendRefusal
   type SpendRequest
@@ -423,7 +428,7 @@
   stalledFor
   startTimeline
   STORAGE_KEYS
-  type StorageAdapter
+  StorageAdapter
   StorageError
   type StoredSessionKey
   SUPPORTED_NAMESPACES
@@ -455,8 +460,8 @@
   type TxStatus
   type TxStatusCallback
   typedDataDigest
-  type UniversalConnector
-  type UniversalWalletSession
+  UniversalConnector
+  UniversalWalletSession
   UNKNOWN_DELEGATION
   unregisterChainFeeEstimator
   updateSession
@@ -478,7 +483,7 @@
   verifySolanaSignature
   verifySolanaTransferSettlement
   verifyVoucher
-  type WalletCapabilities
+  WalletCapabilities
   WalletError
   type WalletErrorCode
   type WalletPermission
@@ -489,6 +494,18 @@
   XRPL_DEVNET
   XRPL_MAINNET
   XRPL_TESTNET
+./batch:
+  type BatchCallRecord
+  type BatchCallState
+  type BatchEvidence
+  BatchLedger
+  type BatchLedgerOptions
+  type BatchRecord
+  type BatchRequest
+  type BatchSendContext
+  type BatchState
+  type BatchTransport
+  getBatchState
 ./cctp:
   CCTP_V2
   type CctpAttestation

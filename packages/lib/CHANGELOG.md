@@ -15,7 +15,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Added
 
-- **`BatchLedger` for non-atomic batches** (`@naculus/connect-core`) — stores each call before the wallet is asked, tells `not_sent`, `unknown`, `sent`, `confirmed` and `reverted` apart, survives a restart, and never sends a call twice while its outcome is unknown. See [non-atomic batches](docs/guides/batch-recovery.md). `sendCallsInOrder`, `classifyFailedSend` and `getPartialSendDetails` are exported for connectors.
+- **`BatchLedger` for non-atomic batches** (`@naculus/connect-core/batch`) — stores each call before the wallet is asked, tells `not_sent`, `unknown`, `sent`, `confirmed` and `reverted` apart, survives a restart, and never sends a call twice while its outcome is unknown. See [non-atomic batches](docs/guides/batch-recovery.md). `sendCallsInOrder`, `classifyFailedSend` and `getPartialSendDetails` are exported from `@naculus/connect-core` for connectors.
 
 ### Fixed
 

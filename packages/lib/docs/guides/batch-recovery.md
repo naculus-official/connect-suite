@@ -1,6 +1,6 @@
 # Non-atomic batches: partial and unknown results
 
-A wallet that cannot run a batch atomically sends its calls one at a time. An approval can land while the payment behind it fails, and a lost response can hide a transaction that did go out. `BatchLedger` in `@naculus/connect-core` records what is known about each call, so an application can continue without sending anything twice.
+A wallet that cannot run a batch atomically sends its calls one at a time. An approval can land while the payment behind it fails, and a lost response can hide a transaction that did go out. `BatchLedger` from `@naculus/connect-core/batch` records what is known about each call, so an application can continue without sending anything twice.
 
 The code is in [examples/batch-recovery.ts](./examples/batch-recovery.ts), which is type-checked with the repository.
 
@@ -43,4 +43,6 @@ Pass `sendBundle` and `getBundleStatus` to use `wallet_sendCalls`. A 4xx status 
 - **`confirmed` means `minConfirmations` blocks**, 1 by default. A receipt is not read again after that, so choose a number that suits the chain's reorganizations.
 - **EVM only.**
 
-Without a ledger, `getPartialSendDetails(error)` still reads the hashes from the error of a `sendCalls` that stopped part way.
+Check errors with `isWalletError(error, code)`, not `instanceof`: the `/batch` entry is bundled separately.
+
+Without a ledger, `getPartialSendDetails(error)` from `@naculus/connect-core` still reads the hashes from the error of a `sendCalls` that stopped part way.

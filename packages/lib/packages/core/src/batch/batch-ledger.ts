@@ -1,6 +1,6 @@
+import { withAdapterLock } from "../adapter-lock";
 import type { BatchCall, CallsStatus } from "../connector";
 import { WalletError } from "../errors";
-import { withAdapterLock } from "../session-keys/storage";
 import type { SettlementRpc } from "../settlement-verification";
 import type { StorageAdapter } from "../storage";
 import { classifyFailedSend, getPartialSendDetails } from "./send-in-order";

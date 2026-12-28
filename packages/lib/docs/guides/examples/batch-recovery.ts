@@ -1,13 +1,15 @@
 import {
   type BatchCall,
-  BatchLedger,
-  type BatchRecord,
   type ConnectorManager,
-  getBatchState,
   LocalStorageAdapter,
   type SettlementRpc,
   WalletError,
 } from "@naculus/connect-core";
+import {
+  BatchLedger,
+  type BatchRecord,
+  getBatchState,
+} from "@naculus/connect-core/batch";
 
 export function createLedger(
   manager: ConnectorManager,

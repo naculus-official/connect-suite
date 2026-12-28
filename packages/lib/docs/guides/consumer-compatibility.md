@@ -19,7 +19,7 @@ The gate packs all publishable packages, installs the tarballs into an empty pro
 - bundles it for the browser with esbuild;
 - uses it next to Zod, and without Zod.
 
-It never publishes and never takes an `@naculus/*` package from the registry. The lockfiles are in `scripts/consumer-gate/lanes/`. When a package changes its third-party dependencies the gate fails until they are refreshed with `pnpm run test:consumer --update-lock`; a version bump of the packages themselves does not need a refresh.
+It never publishes and never takes an `@naculus/*` package from the registry. The lock files are in `scripts/consumer-gate/lanes/`. When a package changes its third-party dependencies the gate fails until they are refreshed with `pnpm run test:consumer --update-lock`; a version bump of the packages themselves does not need a refresh.
 
 ## Compatibility matrix
 
