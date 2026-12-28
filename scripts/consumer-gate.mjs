@@ -19,6 +19,8 @@
  *   types    - every typed subpath compiles as ESM and CommonJS (nodenext) and
  *              with bundler resolution, and does not resolve to `any`.
  *   build    - every subpath bundles for the browser with esbuild.
+ *   zod      - an application's own schemas work on SDK values with the lane's
+ *              Zod major, and everything still loads with Zod removed.
  *
  *   node scripts/consumer-gate.mjs                 # all lanes
  *   node scripts/consumer-gate.mjs --lane=floor    # one lane
@@ -29,7 +31,7 @@ import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync,
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { expandExports, lockProblems, pinTarballs } from "./consumer-gate/lib.mjs";
+import { expandExports, lockProblems, pinTarballs, zodProblems } from "./consumer-gate/lib.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const LANES = join(ROOT, "scripts/consumer-gate/lanes");
@@ -191,6 +193,25 @@ function checkBundle(consumer, entries) {
   return error ? [`browser bundle failed\n${error.split("\n").slice(0, 30).join("\n")}`] : [];
 }
 
+function checkZod(consumer, entries) {
+  const file = "zod-interop.mts";
+  copyFileSync(join(ROOT, "scripts/consumer-gate", file), join(consumer, file));
+  writeJson(join(consumer, "tsconfig.zod.json"), {
+    compilerOptions: { strict: true, noEmit: true, target: "ES2022", module: "NodeNext", skipLibCheck: true, types: ["node"] },
+    files: [file],
+  });
+  const problems = [];
+  const types = failure("node_modules/.bin/tsc", ["-p", "tsconfig.zod.json"], { cwd: consumer });
+  if (types) problems.push(`zod interop does not compile\n${types.split("\n").slice(0, 20).join("\n")}`);
+  const error = failure("node", ["--experimental-strip-types", file], { cwd: consumer });
+  if (error) problems.push(`zod interop failed\n${error.split("\n").slice(0, 20).join("\n")}`);
+  // Last, because it changes the installation: nothing may need the
+  // application's copy. Dependencies that bring their own keep it.
+  rmSync(join(consumer, "node_modules/zod"), { recursive: true });
+  problems.push(...checkRuntime(consumer, entries).map((p) => `without zod: ${p}`));
+  return problems;
+}
+
 const lanes = readdirSync(LANES).filter((lane) => !ONLY || lane === ONLY);
 if (!lanes.length) {
   console.error(`No lane named ${ONLY}`);
@@ -209,8 +230,9 @@ for (const lane of lanes) {
   if (!problems.length && !UPDATE) {
     const expanded = names.map((name) => expandExports(join(consumer, "node_modules", name), manifests.get(name)));
     const entries = expanded.flatMap((e) => e.entries);
-    problems.push(...expanded.flatMap((e) => e.problems));
+    problems.push(...zodProblems(manifests), ...expanded.flatMap((e) => e.problems));
     problems.push(...checkRuntime(consumer, entries), ...checkTypes(consumer, entries), ...checkBundle(consumer, entries));
+    problems.push(...checkZod(consumer, entries));
     if (!problems.length) {
       const pins = Object.entries(readJson(join(LANES, lane, "package.json")).dependencies).map(([n, v]) => `${n}@${v}`);
       console.log(`  ✓ ${lane}: ${entries.length} entry points checked, ${NEEDS_HOST.size} of them types only (node ${process.version}, ${pins.join(", ")})`);

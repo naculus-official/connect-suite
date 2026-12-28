@@ -12,6 +12,14 @@ function external(map = {}) {
   );
 }
 
+/** Packages that ask for Zod. None does: an application picks its own version, or none. */
+export function zodProblems(manifests) {
+  const fields = ["dependencies", "peerDependencies", "optionalDependencies"];
+  return [...manifests]
+    .filter(([, manifest]) => fields.some((field) => manifest[field]?.zod))
+    .map(([name]) => `${name} depends on zod; document its range in consumer-compatibility.md first`);
+}
+
 /** Reasons the committed lock no longer describes the packed manifests. */
 export function lockProblems(lock, manifests) {
   const problems = [];
