@@ -13,8 +13,13 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - **`signTransactionDelegationRedemption` takes `chainTime {timestamp, inclusionMarginSeconds}`** when the scope has `periodLimits` (`@naculus/connect-core`). Signing is refused in the last `inclusionMarginSeconds` of a period, so a transaction that lands after the period ends is not charged to the wrong period. A `timestamp` more than the shortest period ahead of the device clock is refused.
 - **`sendWithSession` reads the chain timestamp for eip7702 redemptions** (`@naculus/wallet-engine`). It calls `eth_getBlockByNumber("latest")` before signing and passes `chainTime { timestamp, inclusionMarginSeconds: 60 }`, so period-limited payments no longer fail. Every eip7702 redemption now needs that block read, including ones without period limits; if the RPC returns no usable timestamp, the send is refused with `invalid_input`.
 
+### Added
+
+- **`BatchLedger` for non-atomic batches** (`@naculus/connect-core`) — stores each call before the wallet is asked, tells `not_sent`, `unknown`, `sent`, `confirmed` and `reverted` apart, survives a restart, and never sends a call twice while its outcome is unknown. See [non-atomic batches](docs/guides/batch-recovery.md). `sendCallsInOrder`, `classifyFailedSend` and `getPartialSendDetails` are exported for connectors.
+
 ### Fixed
 
+- **A batch that stops part way keeps its transaction hashes** (`@naculus/connector-evm-injected`, `@naculus/connector-walletconnect`, `@naculus/connector-coinbase`) — when `sendCalls` falls back to single transactions and a later one fails, the error's `details` now hold `sentTransactionHashes`, `failedCallIndex`, `totalCalls` and whether the failed call may have been sent. The hashes were lost before, except for a chain or account change in the Coinbase connector.
 - **A revoked or expired session key cannot be authorized again** (`@naculus/connect-core`) — `setAuthorization` now refuses it (`session_key_revoked` / `session_key_expired`), as `attachDelegation` already did. Grant again by creating a new key. A late expiry update no longer replaces the `revoked` status.
 - **`checkSessionScope` counts what was already spent in the period** (`@naculus/connect-core`) — it reported `valid: true` for a payment over the period limit that signing then refused.
 - **Damaged session key records fail closed** (`@naculus/connect-core`) — a stored key with a missing or unknown status, or without a valid expiry, no longer signs.

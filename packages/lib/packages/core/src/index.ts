@@ -3,6 +3,7 @@ export * from "./account-abstraction";
 export * from "./address-validation";
 export * from "./auto-reconnect";
 export * from "./authorization";
+export * from "./batch";
 // ── Chain Registry (SRS-007: Token Configs) ──────────────────────────
 export * from "./capabilities";
 export * from "./delegation";

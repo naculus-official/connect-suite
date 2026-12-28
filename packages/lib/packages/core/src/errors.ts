@@ -42,6 +42,7 @@ export type WalletErrorCode =
   | "session_inactive"
   | "session_scope_exceeded"
   | "invalid_scope"
+  | "batch_unresolved"
   | "bad_stuff"
   | "no_rpc"
   | "not_initialized"

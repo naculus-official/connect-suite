@@ -13,6 +13,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Fixed
 
+- **`useSendCalls` keeps the hashes of a sequential send that stops part way** (`@naculus/connect-appkit-react`) — they are in the error's `details` (read them with `getPartialSendDetails` from `@naculus/connect-core`). The message now says "already sent" instead of "already landed", because no receipt was read, and the error keeps the wallet's code when it has a `WalletError` one. A failure of the first call is passed on unchanged.
 - **`require()` works for the React, UI and Web Components packages** (`@naculus/connect-appkit-react`, `@naculus/connect-appkit-ui`, `@naculus/connect-appkit-wc`) — every CommonJS consumer failed with `ERR_PACKAGE_PATH_NOT_EXPORTED` or `MODULE_NOT_FOUND`, because the component subpaths declared no condition for `require` and Node read the CommonJS build as ESM. React and UI need Node.js 22.12 or later for `require()`; `import` is unchanged.
 - **`@naculus/connect-appkit-wc/components/*` points at its real type declarations** (`@naculus/connect-appkit-wc`) — the declared `types` path did not exist.
 - **A user rejection with EIP-1193 code 4001 reads as "rejected" in `getUserFriendlyError`** (`@naculus/connect-appkit-react`) — a numeric 4001 on the error, its `cause` or `data.originalError` maps to the same message as a rejection text match.

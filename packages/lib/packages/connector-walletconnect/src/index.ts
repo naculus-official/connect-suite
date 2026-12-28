@@ -17,6 +17,7 @@ import {
   WalletError,
   WC_DISCONNECT_USER,
   scopeRequestFrom,
+  sendCallsInOrder,
 } from "@naculus/connect-core";
 import { base58 } from "@scure/base";
 // The named export: under Node ESM the default import is the module object
@@ -1216,22 +1217,15 @@ export class WalletConnectConnector implements UniversalConnector {
       // one at a time is exactly the partial execution that requirement rules
       // out, and it would be indistinguishable from success.
       if (options?.atomicRequired || options?.paymasterService) throw error;
-      const txHashes: string[] = [];
-      for (const call of calls) {
-        const hash = await this.makeRequest<string>(
+      const txHashes = await sendCallsInOrder(calls, (call) =>
+        this.makeRequest<string>(
           session,
           "eth_sendTransaction",
-          [
-            {
-              from: fromAccount,
-              ...normalizeBatchCall(call),
-            },
-          ],
+          [{ from: fromAccount, ...normalizeBatchCall(call) }],
           resolvedChainId,
-        );
-        txHashes.push(hash);
-      }
-      return txHashes.length === 1 ? txHashes[0] : txHashes.join(",");
+        ),
+      );
+      return txHashes.join(",");
     }
   }
 
