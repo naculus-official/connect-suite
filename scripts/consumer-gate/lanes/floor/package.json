@@ -1,0 +1,17 @@
+{
+  "name": "consumer-gate-floor",
+  "private": true,
+  "description": "Oldest third-party versions the declared peer ranges allow",
+  "dependencies": {
+    "@solana/kit": "8.0.0",
+    "@types/react": "18.0.0",
+    "@types/react-dom": "18.0.0",
+    "esbuild": "0.28.2",
+    "react": "18.0.0",
+    "react-dom": "18.0.0",
+    "typescript": "5.9.3",
+    "viem": "2.57.7",
+    "vue": "3.5.0",
+    "wagmi": "3.7.3"
+  }
+}
