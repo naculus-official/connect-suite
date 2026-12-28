@@ -28,7 +28,6 @@ const PASSPHRASE = "synthetic-passphrase";
 class RecordStore implements StorageAdapter {
   readonly type = "custom" as const;
   writes = 0;
-  // biome-ignore lint/suspicious/noExplicitAny: tests damage arbitrary fields
   constructor(public record: any = null) {}
   isAvailable() {
     return true;
@@ -293,13 +292,21 @@ describe("key-store recovery (React Native)", () => {
     };
     const keyStore: WalletKeyStore = {
       load: async () => slots.key,
-      save: async (v) => void (slots.key = v),
-      delete: async () => void (slots.key = null),
+      save: async (v) => {
+        slots.key = v;
+      },
+      delete: async () => {
+        slots.key = null;
+      },
     };
     const blobStore: WalletBlobStore = {
       read: async () => slots.blob,
-      write: async (v) => void (slots.blob = v),
-      remove: async () => void (slots.blob = null),
+      write: async (v) => {
+        slots.blob = v;
+      },
+      remove: async () => {
+        slots.blob = null;
+      },
     };
     return {
       slots,

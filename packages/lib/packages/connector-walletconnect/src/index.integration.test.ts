@@ -441,6 +441,48 @@ describe("WalletConnectConnector Integration Tests", () => {
         "WalletConnect URI unavailable",
       );
     });
+
+    it.each([
+      "javascript:alert(1)//",
+      "javascript://%0aalert(1)",
+      "data://text/html,x",
+      "file:///tmp/x",
+      "http://wallet.example/wc",
+      "https://wallet.example/#wc",
+      "wallet",
+      "",
+      " mywallet://",
+    ])("refuses to hand the pairing URI to %j", async (target) => {
+      const openUrl = vi.fn();
+      const connector = new WalletConnectConnector({
+        projectId: TEST_PROJECT_ID,
+        metadata: TEST_METADATA,
+        openUrl,
+      });
+      (connector as unknown as { lastUri: string }).lastUri = "wc:a@2?symKey=k";
+      await expect(connector.deepLink(target)).rejects.toMatchObject({
+        code: "invalid_input",
+      });
+      expect(openUrl).not.toHaveBeenCalled();
+    });
+
+    it("reports a wallet that does not open without exposing the pairing key", async () => {
+      const connector = new WalletConnectConnector({
+        projectId: TEST_PROJECT_ID,
+        metadata: TEST_METADATA,
+        openUrl: async (url) => {
+          throw new Error(`Could not open URL '${url}': not found`);
+        },
+      });
+      (connector as unknown as { lastUri: string }).lastUri = "wc:a@2?symKey=k";
+      const error = await connector
+        .deepLink("https://wallet.example/wc")
+        .catch((e) => e);
+      expect(error.code).toBe("wallet_unavailable");
+      expect(JSON.stringify([error, error.message, error.cause])).not.toMatch(
+        /symKey/,
+      );
+    });
   });
 
   describe("startPairing and completePairing", () => {
