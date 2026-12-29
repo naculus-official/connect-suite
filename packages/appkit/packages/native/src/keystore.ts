@@ -7,8 +7,8 @@ import type { AsyncStorageLike, SecureStoreLike } from "./types";
 /**
  * The embedded wallet's storage on a phone: wallet-engine's
  * `KeyStoreStorageAdapter` with its key in iOS Keychain / Android Keystore
- * (`expo-secure-store`, this device only, when unlocked) and the sealed record
- * in AsyncStorage. Sealing happens inside wallet-engine; this only moves two
+ * (`expo-secure-store`, this device only; iOS also asks for an unlocked phone)
+ * and the sealed record in AsyncStorage. Sealing happens inside wallet-engine; this only moves two
  * opaque strings. Pass as `embeddedConfig.storage`.
  *
  * Isolation is weaker than the web's worker: React Native has no Web Worker,
