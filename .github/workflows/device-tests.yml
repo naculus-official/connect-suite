@@ -12,8 +12,6 @@ on:
       - 'packages/lib/packages/wallet-engine/src/storage/**'
       - '.github/workflows/device-tests.yml'
   workflow_dispatch:
-  push:
-    branches: [claude/issue-18-simulators]
 
 permissions:
   contents: read
