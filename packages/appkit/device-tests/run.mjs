@@ -115,20 +115,25 @@ async function section(name, run) {
   }
 }
 
-async function restart(app = "app") {
-  device.kill(app);
-  waiting.delete(app);
+/**
+ * Device commands block this process, so the last request of a stopped app is
+ * seen only afterwards. Without the pause a command would go to that app.
+ */
+async function forget(app) {
   await sleep(500);
+  waiting.delete(app);
+}
+async function stop(app = "app") {
+  device.kill(app);
+  await forget(app);
+}
+async function restart(app = "app") {
+  await stop(app);
   device.launch(app);
 }
-/**
- * Device commands block this process, so the closed connection of a removed app
- * is seen only afterwards. Without the pause a command would go to that app.
- */
 async function remove(app = "app") {
   device.uninstall(app);
-  await sleep(500);
-  waiting.delete(app);
+  await forget(app);
 }
 async function fresh() {
   await remove();
@@ -347,8 +352,7 @@ await section("Deep links", async () => {
 
   await ask("saveSession", { session: SESSION });
   device.launch("wallet");
-  device.kill("app");
-  waiting.delete("app");
+  await stop();
   since = events.length;
   await ask("openUrl", { url: "naculustest://return" }, { app: "wallet" });
   const cold = await opened("app", since);
