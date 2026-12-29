@@ -140,3 +140,18 @@ describe("PassphraseGate", () => {
     expect(listener).not.toHaveBeenCalled();
   });
 });
+
+describe("purpose given by the wallet", () => {
+  it("asks to unlock even when a create was expected", async () => {
+    const gate = new PassphraseGate();
+    gate.expect("create");
+    const unlocking = gate.request("unlock");
+    expect(gate.getSnapshot()?.intent).toBe("unlock");
+    gate.submit("current");
+    await unlocking;
+    gate.forget();
+    void gate.request().catch(() => {});
+    expect(gate.getSnapshot()?.intent).toBe("create");
+    gate.cancel();
+  });
+});

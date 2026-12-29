@@ -26,6 +26,7 @@ import {
   WalletError,
 } from "@naculus/connect-core";
 import type {
+  NewWalletOptions,
   PocketConfig,
   SignedEip7702Authorization,
   StorageSecurityFinding,
@@ -187,6 +188,7 @@ function validateRequestFrom(value: unknown, address: string): void {
 }
 
 export type {
+  NewWalletOptions,
   PocketConfig,
   StorageSecurityFinding,
   StorageSecurityReport,
@@ -277,15 +279,18 @@ class PocketConnectorImpl implements UniversalConnector {
   // ── Wallet Lifecycle ──────────────────────────────────────────
 
   /** Generate a new random wallet */
-  async generateWallet(): Promise<WalletData> {
+  async generateWallet(options?: NewWalletOptions): Promise<WalletData> {
     const w = await this.ensureWallet();
-    return w.generate();
+    return w.generate(options);
   }
 
   /** Import from mnemonic */
-  async importFromMnemonic(mnemonic: string): Promise<WalletData> {
+  async importFromMnemonic(
+    mnemonic: string,
+    options?: NewWalletOptions,
+  ): Promise<WalletData> {
     const w = await this.ensureWallet();
-    return w.importMnemonic(mnemonic);
+    return w.importMnemonic(mnemonic, options);
   }
 
   /** Import from private key */

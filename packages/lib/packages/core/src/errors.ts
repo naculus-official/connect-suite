@@ -42,6 +42,7 @@ export type WalletErrorCode =
   | "session_inactive"
   | "session_scope_exceeded"
   | "invalid_scope"
+  | "batch_unresolved"
   | "bad_stuff"
   | "no_rpc"
   | "not_initialized"
@@ -52,6 +53,7 @@ export type WalletErrorCode =
   | "timeout"
   | "worker_error"
   | "decryption_failed"
+  | "stored_wallet_unreadable"
   | "storage_quota"
   | "storage_read_failed"
   | "storage_write_failed"
@@ -74,7 +76,12 @@ export class WalletError extends Error {
   details?: unknown;
   cause?: unknown;
 
-  constructor(code: WalletErrorCode, message?: string, details?: unknown, cause?: unknown) {
+  constructor(
+    code: WalletErrorCode,
+    message?: string,
+    details?: unknown,
+    cause?: unknown,
+  ) {
     super(message ?? code);
     this.name = "WalletError";
     this.code = code;

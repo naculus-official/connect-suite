@@ -69,6 +69,10 @@ install only what you use.
 | `coinbaseMobileWallet(provider)` | `@mobile-wallet-protocol/client` | Coinbase Wallet over Mobile Wallet Protocol, connected with `connectInjected("coinbase-mwp")` |
 | `keystoreWalletStorage` | `expo-secure-store` | Embedded wallet record sealed by wallet-engine (AES-256-GCM) under a Keychain / Keystore key (this device, when unlocked) |
 
+What happens when the phone is locked, storage is denied or a wallet app is
+missing, and what has not been tried on a device:
+[platform capabilities](../../docs/platform-capabilities.md).
+
 **Mobile Wallet Adapter is Android-only.** Its native module does not exist
 on iOS, and `@solana-mobile/mobile-wallet-adapter-protocol-kit` throws as
 soon as it is imported there (`TurboModuleRegistry.getEnforcing(...):

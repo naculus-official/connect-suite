@@ -47,6 +47,7 @@
   type GetCallsStatusAction
   type GetSolanaTransactionStatusAction
   type NativeBalanceReader
+  type NewWalletOptions
   type PaymasterService
   type PreviewExecutionAction
   type SendCallsAction

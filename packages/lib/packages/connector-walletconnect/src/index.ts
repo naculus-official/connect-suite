@@ -17,6 +17,7 @@ import {
   WalletError,
   WC_DISCONNECT_USER,
   scopeRequestFrom,
+  sendCallsInOrder,
 } from "@naculus/connect-core";
 import { base58 } from "@scure/base";
 // The named export: under Node ESM the default import is the module object
@@ -408,6 +409,29 @@ function isUnsupportedSendCallsError(error: unknown): boolean {
     normalized.includes("not supported") ||
     normalized.includes("unsupported")
   );
+}
+
+/**
+ * The pairing URI is appended to this link, and whoever receives it can join
+ * the session. Allow an app's own scheme or an https universal link, not a
+ * script, a local file or a page loaded in clear text.
+ */
+function assertWalletLink(target: string): void {
+  const scheme = /^([a-z][a-z0-9+.-]*):\/\//i.exec(target)?.[1].toLowerCase();
+  if (
+    !scheme ||
+    ["http", "javascript", "data", "vbscript", "file", "blob"].includes(
+      scheme,
+    ) ||
+    // The URI would land inside the fragment, where no wallet reads it.
+    target.includes("#") ||
+    /\s/.test(target)
+  ) {
+    throw new WalletError(
+      "invalid_input",
+      "A wallet deep link must be an app scheme (wallet://) or an https:// link without a fragment.",
+    );
+  }
 }
 
 function validateApprovedNamespaces(
@@ -1216,22 +1240,15 @@ export class WalletConnectConnector implements UniversalConnector {
       // one at a time is exactly the partial execution that requirement rules
       // out, and it would be indistinguishable from success.
       if (options?.atomicRequired || options?.paymasterService) throw error;
-      const txHashes: string[] = [];
-      for (const call of calls) {
-        const hash = await this.makeRequest<string>(
+      const txHashes = await sendCallsInOrder(calls, (call) =>
+        this.makeRequest<string>(
           session,
           "eth_sendTransaction",
-          [
-            {
-              from: fromAccount,
-              ...normalizeBatchCall(call),
-            },
-          ],
+          [{ from: fromAccount, ...normalizeBatchCall(call) }],
           resolvedChainId,
-        );
-        txHashes.push(hash);
-      }
-      return txHashes.length === 1 ? txHashes[0] : txHashes.join(",");
+        ),
+      );
+      return txHashes.join(",");
     }
   }
 
@@ -1413,7 +1430,12 @@ export class WalletConnectConnector implements UniversalConnector {
     }
   }
 
+  /**
+   * Open a wallet app with the current pairing URI. Only ever called by the
+   * application, in answer to the user choosing that wallet.
+   */
   async deepLink(target: string): Promise<void> {
+    assertWalletLink(target);
     const openUrl = this.config.openUrl;
     if (!openUrl && typeof window === "undefined") {
       return;
@@ -1429,7 +1451,16 @@ export class WalletConnectConnector implements UniversalConnector {
 
     const url = `${target}${target.includes("?") ? "&" : "?"}uri=${encodeURIComponent(uri)}`;
     if (openUrl) {
-      await openUrl(url);
+      try {
+        await openUrl(url);
+      } catch {
+        // The platform's error quotes the URL, and the URL holds the pairing
+        // key. Leave both out so neither reaches a log.
+        throw new WalletError(
+          "wallet_unavailable",
+          "The wallet app could not be opened. It may not be installed.",
+        );
+      }
       return;
     }
     window.location.assign(url);

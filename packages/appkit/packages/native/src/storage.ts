@@ -58,7 +58,7 @@ export function asyncStorageSessionStorage(
         return JSON.parse(raw) as UniversalWalletSession;
       } catch {
         // An unreadable record is no session, not a crash at startup.
-        await storage.removeItem(key);
+        await storage.removeItem(key).catch(() => undefined);
         return null;
       }
     },

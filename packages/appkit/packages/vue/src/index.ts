@@ -175,6 +175,7 @@ export { useEmbeddedWallet } from "./useEmbeddedWallet";
 export type {
   EmbeddedWalletAccountView,
   EmbeddedWalletView,
+  NewWalletOptions,
   UseEmbeddedWalletOptions,
   UseEmbeddedWalletReturn,
 } from "./useEmbeddedWallet";

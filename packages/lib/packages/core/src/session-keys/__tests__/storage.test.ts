@@ -4,6 +4,7 @@ import { describe, it, expect } from "vitest";
 import { SessionKeyManager } from "../SessionKeyManager";
 import {
   encryptPrivateKey,
+  openSessionKey,
   decryptPrivateKey,
   SessionKeyStorage,
 } from "../storage";
@@ -439,7 +440,7 @@ describe("encryptPrivateKey never returns the private key as the public key", ()
     );
     const stored = await new SessionKeyStorage(adapter).get(info.id);
     if (!stored) throw new Error("Expected the manager to persist its key");
-    const decryptedPrivateKey = decryptPrivateKey(stored.keyPair, password);
+    const decryptedPrivateKey = openSessionKey(stored, password);
 
     expect(stored.keyPair.publicKey).toBe(info.publicKey);
     expect(stored.keyPair.publicKey).not.toBe(decryptedPrivateKey);

@@ -3,6 +3,8 @@ export * from "./account-abstraction";
 export * from "./address-validation";
 export * from "./auto-reconnect";
 export * from "./authorization";
+// The ledger itself is a separate entry: @naculus/connect-core/batch.
+export * from "./batch/send-in-order";
 // ── Chain Registry (SRS-007: Token Configs) ──────────────────────────
 export * from "./capabilities";
 export * from "./delegation";

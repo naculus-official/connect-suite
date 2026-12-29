@@ -12,11 +12,34 @@ import type {
   UniversalConnector,
   WalletCapabilities,
 } from "./connector";
+import { extractAccounts } from "./connector";
 import { WalletError } from "./errors";
 import { isMobileDevice } from "./platform";
 import type { UniversalWalletSession } from "./session";
 
 export type ConnectorId = string;
+
+/** The address half of a CAIP-10 account, or a plain address unchanged. */
+function accountAddress(account: string): string {
+  return account.slice(account.lastIndexOf(":") + 1);
+}
+
+/** EVM hex is case-insensitive; base58 and other encodings are not. */
+function isSameAccount(held: string, requested: string): boolean {
+  const address = accountAddress(held);
+  const wanted = accountAddress(requested);
+  const same = /^0x/i.test(address)
+    ? address.toLowerCase() === wanted.toLowerCase()
+    : address === wanted;
+  // A CAIP-10 request names a chain as well, and that has to match too.
+  return (
+    same && (!requested.includes(":") || chainOf(held) === chainOf(requested))
+  );
+}
+
+function chainOf(account: string): string {
+  return account.slice(0, account.lastIndexOf(":"));
+}
 
 export interface ConnectorEntry {
   id: ConnectorId;
@@ -56,6 +79,9 @@ export class ConnectorManager {
     this.entries.delete(id);
     if (this.activeConnectorId === id) {
       this.activeConnectorId = null;
+      // The session belonged to that connector. Keeping it would let the next
+      // active connector be asked to act on a session it never issued.
+      this.activeSession = null;
     }
   }
 
@@ -109,26 +135,28 @@ export class ConnectorManager {
     this._connecting = true;
 
     try {
-      let connector: UniversalConnector | undefined;
+      let entry: ConnectorEntry | undefined;
 
       if (id) {
-        connector = this.connectors.get(id);
-        if (!connector) {
+        entry = this.entries.get(id);
+        if (!entry) {
           throw new Error(`Connector "${id}" not found`);
         }
       } else if (this.config.autoSelect) {
-        connector = this.selectBestConnector();
-        if (!connector) {
+        entry = this.selectBestConnector();
+        if (!entry) {
           throw new Error("No connectors available");
         }
       } else {
         throw new Error("No connector specified and autoSelect is disabled");
       }
 
-      const session = await connector.connect(input);
-      this.activeConnectorId = connector.id;
+      const session = await entry.connector.connect(input);
+      // The registered id, not `connector.id`: every lookup here is keyed by
+      // it, and an app may register a provider under a name of its own.
+      this.activeConnectorId = entry.id;
       this.activeSession = session;
-      session.connectorId = connector.id;
+      session.connectorId = entry.id;
       return session;
     } finally {
       this._connecting = false;
@@ -148,14 +176,18 @@ export class ConnectorManager {
         throw new Error("Reconnection not supported for this session type");
       }
 
+      // The session names its own provider. The active one is only a guess for
+      // records saved before connectorId existed: preferring it would hand one
+      // wallet's session to another.
       const connectorId =
-        this.activeConnectorId ?? session.connectorId ?? session.walletType;
+        session.connectorId ?? this.activeConnectorId ?? session.walletType;
       const connector = connectorId ? this.get(connectorId) : null;
 
       if (connector?.reconnect) {
         const newSession = await connector.reconnect(session);
         this.activeConnectorId = connectorId!;
         this.activeSession = newSession;
+        newSession.connectorId = connectorId!;
         return newSession;
       }
 
@@ -173,12 +205,14 @@ export class ConnectorManager {
     }
 
     const connector = this.connectors.get(this.activeConnectorId);
-    if (connector) {
-      await connector.disconnect(this.activeSession);
-    }
-
+    const session = this.activeSession;
+    // Dropped before the wallet is told: a provider that fails to hang up, or
+    // never answers, must not leave this app able to keep using the session.
     this.activeConnectorId = null;
     this.activeSession = null;
+    if (connector) {
+      await connector.disconnect(session);
+    }
   }
 
   async getAccounts(): Promise<string[]> {
@@ -194,30 +228,65 @@ export class ConnectorManager {
     return connector.getAccounts(this.activeSession);
   }
 
+  /**
+   * Sign a message with whichever provider is active.
+   *
+   * `account` may be a plain address or CAIP-10 and must be one the session
+   * holds. Providers disagree on whether they read `account` or `address`, so
+   * both are forwarded and the caller does not have to know which wallet it
+   * is talking to. Left out, it is filled in only when the session holds a
+   * single address; with several, the provider's own active account decides.
+   */
   async signMessage(input: {
     message: string;
     account?: string;
   }): Promise<unknown> {
     if (!this.activeConnectorId || !this.activeSession) {
-      throw new Error("No active session");
+      throw new WalletError("no_active_session", "No active session");
     }
 
     const connector = this.connectors.get(this.activeConnectorId);
     if (!connector?.signMessage) {
-      throw new Error("signMessage not supported by this connector");
+      throw new WalletError(
+        "method_unsupported",
+        "signMessage not supported by this connector",
+      );
     }
 
-    return connector.signMessage(this.activeSession, input);
+    const held = extractAccounts(this.activeSession.namespaces);
+    const named =
+      input.account ?? (input as { address?: string | undefined }).address;
+    if (
+      named !== undefined &&
+      held.length > 0 &&
+      !held.some((account) => isSameAccount(account, named))
+    ) {
+      throw new WalletError(
+        "invalid_input",
+        "The requested account is not part of the active session.",
+      );
+    }
+    const distinct = new Set(held.map(accountAddress));
+    const account = named ?? (distinct.size === 1 ? held[0] : undefined);
+    return connector.signMessage(
+      this.activeSession,
+      account === undefined
+        ? input
+        : { ...input, account, address: accountAddress(account) },
+    );
   }
 
   async sendTransaction(input: unknown): Promise<unknown> {
     if (!this.activeConnectorId || !this.activeSession) {
-      throw new Error("No active session");
+      throw new WalletError("no_active_session", "No active session");
     }
 
     const connector = this.connectors.get(this.activeConnectorId);
     if (!connector?.sendTransaction) {
-      throw new Error("sendTransaction not supported by this connector");
+      throw new WalletError(
+        "method_unsupported",
+        "sendTransaction not supported by this connector",
+      );
     }
 
     return connector.sendTransaction(this.activeSession, input);
@@ -225,12 +294,15 @@ export class ConnectorManager {
 
   async switchChain(chainId: string): Promise<void> {
     if (!this.activeConnectorId || !this.activeSession) {
-      throw new Error("No active session");
+      throw new WalletError("no_active_session", "No active session");
     }
 
     const connector = this.connectors.get(this.activeConnectorId);
     if (!connector?.switchChain) {
-      throw new Error("switchChain not supported by this connector");
+      throw new WalletError(
+        "method_unsupported",
+        "switchChain not supported by this connector",
+      );
     }
 
     await connector.switchChain(this.activeSession, chainId);
@@ -266,7 +338,7 @@ export class ConnectorManager {
     options?: SendCallsOptions,
   ): Promise<string> {
     if (!this.activeConnectorId || !this.activeSession) {
-      throw new Error("No active session");
+      throw new WalletError("no_active_session", "No active session");
     }
     if (this.activeSession && _session !== this.activeSession) {
       throw new Error(
@@ -276,7 +348,10 @@ export class ConnectorManager {
 
     const connector = this.connectors.get(this.activeConnectorId);
     if (!connector?.sendCalls) {
-      throw new Error("sendCalls not supported by this connector");
+      throw new WalletError(
+        "method_unsupported",
+        "sendCalls not supported by this connector",
+      );
     }
 
     return connector.sendCalls(this.activeSession, calls, chainId, options);
@@ -286,7 +361,7 @@ export class ConnectorManager {
     _session: UniversalWalletSession,
   ): Promise<Record<string, WalletCapabilities>> {
     if (!this.activeConnectorId || !this.activeSession) {
-      throw new Error("No active session");
+      throw new WalletError("no_active_session", "No active session");
     }
     if (this.activeSession && _session !== this.activeSession) {
       throw new Error(
@@ -296,7 +371,10 @@ export class ConnectorManager {
 
     const connector = this.connectors.get(this.activeConnectorId);
     if (!connector?.getCapabilities) {
-      throw new Error("getCapabilities not supported by this connector");
+      throw new WalletError(
+        "method_unsupported",
+        "getCapabilities not supported by this connector",
+      );
     }
 
     return connector.getCapabilities(this.activeSession);
@@ -309,14 +387,14 @@ export class ConnectorManager {
     this.activeSession = null;
   }
 
-  private selectBestConnector(): UniversalConnector | undefined {
+  private selectBestConnector(): ConnectorEntry | undefined {
     const available = this.list();
 
     if (this.config.preferOrder && this.config.preferOrder.length > 0) {
       for (const preferredId of this.config.preferOrder) {
         const entry = this.entries.get(preferredId);
         if (entry) {
-          return entry.connector;
+          return entry;
         }
       }
     }
@@ -326,14 +404,14 @@ export class ConnectorManager {
     for (const entry of available) {
       const support = entry.connector.supports;
       if (isMobile && support.mobile) {
-        return entry.connector;
+        return entry;
       }
       if (!isMobile && support.desktop) {
-        return entry.connector;
+        return entry;
       }
     }
 
-    return available[0]?.connector;
+    return available[0];
   }
 }
 

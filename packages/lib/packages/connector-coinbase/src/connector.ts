@@ -19,6 +19,7 @@ import {
   normalizeEip155ChainId,
   normalizeEip5792Capabilities,
   WalletError,
+  sendCallsInOrder,
 } from "@naculus/connect-core";
 import { CoinbaseProviderAdapter } from "./provider";
 import type { CoinbaseConnectionMode, CoinbaseConnectorConfig } from "./types";
@@ -892,8 +893,7 @@ export class CoinbaseConnector implements UniversalConnector {
       // caller ruled out, and it would be indistinguishable from success.
       if (options?.atomicRequired || options?.paymasterService) throw error;
       // Fallback: send each call individually
-      const txHashes: string[] = [];
-      for (const call of calls) {
+      const txHashes = await sendCallsInOrder(calls, async (call) => {
         if (
           this.getDefaultChainId(session) !== resolvedChainId ||
           !session.namespaces.eip155?.chains.includes(resolvedChainId)
@@ -901,7 +901,6 @@ export class CoinbaseConnector implements UniversalConnector {
           throw new WalletError(
             "chain_unsupported",
             `Coinbase session is no longer on chain ${resolvedChainId}.`,
-            { sentTransactionHashes: [...txHashes] },
           );
         }
         const currentAccount = accountForChain(
@@ -915,10 +914,9 @@ export class CoinbaseConnector implements UniversalConnector {
           throw new WalletError(
             "session_expired",
             CONNECTOR_ERROR_MESSAGES.NO_ACCOUNT_TX,
-            { sentTransactionHashes: [...txHashes] },
           );
         }
-        const hash = (await provider.request({
+        return (await provider.request({
           method: "eth_sendTransaction",
           params: [
             {
@@ -931,10 +929,8 @@ export class CoinbaseConnector implements UniversalConnector {
             },
           ],
         })) as string;
-        txHashes.push(hash);
-      }
-
-      return txHashes.length === 1 ? txHashes[0] : txHashes.join(",");
+      });
+      return txHashes.join(",");
     }
   }
 

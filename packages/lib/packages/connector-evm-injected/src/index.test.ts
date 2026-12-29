@@ -546,6 +546,27 @@ describe("EIP6963Connector", () => {
       expect(result).toBe("0xtx1,0xtx2");
     });
 
+    it("keeps the hashes already returned when a later call is refused", async () => {
+      provider.request
+        .mockRejectedValueOnce(new Error("not supported"))
+        .mockResolvedValueOnce("0xtx1")
+        .mockRejectedValueOnce(
+          Object.assign(new Error("User rejected"), { code: 4001 }),
+        );
+      const to = "0x0000000000000000000000000000000000000001";
+      await expect(
+        connector.sendCalls(createSession(), [{ to }, { to }, { to }]),
+      ).rejects.toMatchObject({
+        details: {
+          sentTransactionHashes: ["0xtx1"],
+          failedCallIndex: 1,
+          totalCalls: 3,
+          outcome: "not_sent",
+        },
+      });
+      expect(provider.request).toHaveBeenCalledTimes(3);
+    });
+
     /**
      * EIP-5792 atomicRequired.
      *

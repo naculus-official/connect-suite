@@ -143,6 +143,12 @@ export interface EncryptedKeyPair {
    * for records written before 0.2.7, which used the configured count.
    */
   kdfIterations?: number;
+  /**
+   * What the ciphertext is bound to. `"record-v1"`: the session key record's
+   * id, creation time, public key and scope, so the key does not open after
+   * any of them changes. Absent: the public key alone.
+   */
+  binding?: "record-v1";
 }
 
 // ─── Authorization ─────────────────────────────────────────────────────

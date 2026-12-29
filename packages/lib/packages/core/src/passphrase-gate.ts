@@ -55,8 +55,11 @@ export class PassphraseGate {
    *
    * Bound as a field so it survives being detached from the
    * instance, which is exactly what handing it to a config object does.
+   *
+   * The wallet passes `"unlock"` when the answer must open a stored record;
+   * that wins over `expect()`, which only guesses what the next prompt is for.
    */
-  readonly request = (): Promise<string> => {
+  readonly request = (purpose?: "unlock"): Promise<string> => {
     // Held for the session after the first success. Without it every wallet
     // mutation raises a prompt, and a wallet that asks for a passphrase on
     // each save is one the user turns encryption off for. It is no more
@@ -74,7 +77,10 @@ export class PassphraseGate {
       reject = rej;
     });
     this.pending = { promise, resolve, reject };
-    this.publish({ intent: this.intent, previousError: this.previousError });
+    this.publish({
+      intent: purpose ?? this.intent,
+      previousError: this.previousError,
+    });
     return promise;
   };
 
