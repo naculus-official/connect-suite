@@ -1,6 +1,7 @@
 /// <reference types="vitest" />
 /// @vitest-environment jsdom
 
+import { getPartialSendDetails } from "@naculus/connect-core";
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -326,9 +327,16 @@ describe("useSendCalls — execution strategy", () => {
     await act(async () => {
       await expect(
         result.current.sendCalls([call, call, call]),
-      ).rejects.toThrow(/Call 2 of 3 failed after 1 already landed/);
+      ).rejects.toThrow(/Call 2 of 3 failed after 1 already sent/);
     });
     expect(result.current.status).toBe("failed");
+    // The hash is the only way to find the transaction that did go out.
+    expect(getPartialSendDetails(result.current.error)).toEqual({
+      sentTransactionHashes: [TX_HASH],
+      failedCallIndex: 1,
+      totalCalls: 3,
+      outcome: "unknown",
+    });
   });
 
   it("refuses to query bundle status for a sequential send", async () => {

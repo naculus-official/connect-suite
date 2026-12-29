@@ -332,6 +332,26 @@ describe("WalletConnectConnector", () => {
       );
       expect(result).toBe("0xaaa,0xbbb");
     });
+
+    it("keeps the hashes already returned when a later call times out", async () => {
+      const request = vi
+        .fn()
+        .mockRejectedValueOnce(
+          Object.assign(new Error("Method not found"), { code: -32601 }),
+        )
+        .mockResolvedValueOnce("0xaaa")
+        .mockRejectedValueOnce(new Error("Request expired."));
+      await expect(
+        connectorWith(request).sendCalls(createMockSession(), twoCalls),
+      ).rejects.toMatchObject({
+        details: {
+          sentTransactionHashes: ["0xaaa"],
+          failedCallIndex: 1,
+          // A relay timeout does not say whether the wallet sent it.
+          outcome: "unknown",
+        },
+      });
+    });
   });
 
   describe("getCallsStatus", () => {

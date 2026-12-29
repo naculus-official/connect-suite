@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TransactionRequest } from "../../signing";
 import { MemoryStorageAdapter } from "../../storage";
 import { SessionKeyManager } from "../SessionKeyManager";
-import { decryptPrivateKey, SessionKeyStorage } from "../storage";
+import { openSessionKey, SessionKeyStorage } from "../storage";
 import type { SessionKeyScope } from "../types";
 
 // ─── Helpers ───────────────────────────────────────────────────────────
@@ -285,9 +285,7 @@ describe("SessionKeyManager", () => {
       );
 
       expect(stored).not.toBeNull();
-      expect(decryptPrivateKey(stored!.keyPair, legacyPassword, 10)).toMatch(
-        /^0x[0-9a-f]+$/i,
-      );
+      expect(openSessionKey(stored!, legacyPassword)).toMatch(/^0x[0-9a-f]+$/i);
       await legacyCompatibleManager.clearAll();
     });
   });

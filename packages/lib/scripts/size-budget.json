@@ -17,6 +17,7 @@
     "packages/connector-walletconnect/dist/index.js": 8192,
     "packages/connector-xrpl/dist/index.js": 4096,
     "packages/core/dist/index.js": 102400,
+    "packages/core/dist/batch.js": 4096,
     "packages/core/dist/cctp.js": 10240,
     "packages/core/dist/signing.js": 6144,
     "packages/payments-mpp/dist/index.js": 5120,

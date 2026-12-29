@@ -30,6 +30,7 @@
   LocalStorageAdapter
   MemoryHistoryStorage
   migrateWalletData
+  type NewWalletOptions
   parseHardenedPath
   parseSolanaTransaction
   type PocketConfig
@@ -44,6 +45,7 @@
   RiskWarningSeverity
   ScopeCheckResult
   SessionKeyBundle
+  sessionKeyEncryptionKey
   SessionKeyInfo
   SessionKeyPair
   SessionKeyScope

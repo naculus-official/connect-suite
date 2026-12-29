@@ -7,6 +7,7 @@ import {
   utf8ToBytes,
 } from "@noble/hashes/utils.js";
 import { base58 } from "@scure/base";
+import { withAdapterLock } from "../adapter-lock";
 import { isValidAddress } from "../address-validation";
 import { WalletError } from "../errors";
 import {
@@ -21,7 +22,6 @@ import {
   bigintReviver,
   decryptPrivateKey,
   encryptPrivateKey,
-  withAdapterLock,
 } from "./storage";
 import type { EncryptedKeyPair } from "./types";
 
