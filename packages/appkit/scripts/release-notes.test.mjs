@@ -78,3 +78,18 @@ test("treats every metacharacter in a version literally", () => {
     null,
   );
 });
+
+test("keeps every change of a commit that added several changesets", () => {
+  const notes = releaseNotes(
+    [
+      {
+        name: "@naculus/connect-appkit-core",
+        changelog:
+          "## 0.5.0\n\n- 2520d0f: Breaking: first change.\n- 2520d0f: Second change.\n",
+      },
+    ],
+    "0.5.0",
+  );
+  assert.match(notes, /Breaking: first change\. \(2520d0f\)/);
+  assert.match(notes, /Second change\. \(2520d0f\)/);
+});
