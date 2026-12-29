@@ -1,0 +1,22 @@
+{
+  "expo": {
+    "name": "NaculusDeviceTest",
+    "slug": "naculus-device-tests",
+    "version": "1.0.0",
+    "scheme": "naculustest",
+    "ios": {
+      "bundleIdentifier": "com.naculus.devicetest",
+      "infoPlist": {
+        "LSApplicationQueriesSchemes": ["naculuswallet"]
+      }
+    },
+    "android": {
+      "package": "com.naculus.devicetest",
+      "allowBackup": true
+    },
+    "plugins": [
+      "expo-secure-store",
+      ["expo-build-properties", { "android": { "usesCleartextTraffic": true } }]
+    ]
+  }
+}
