@@ -19,6 +19,11 @@ export function android(out, port) {
   const adb = (...args) => sh("adb", ...args);
   const shell = (...args) => adb("shell", ...args);
   const PIN = "1234";
+  const localTransport = () =>
+    shell("bmgr", "list", "transports")
+      .split("\n")
+      .map((line) => line.replace("*", "").trim())
+      .find((line) => /LocalTransport/.test(line));
   return {
     name: () =>
       `Android ${shell("getprop", "ro.build.version.release")} (API ${shell("getprop", "ro.build.version.sdk")}), ${shell("getprop", "ro.product.model")}`,
@@ -59,10 +64,7 @@ export function android(out, port) {
     backup: {
       setUp: () => {
         shell("bmgr", "enable", "true");
-        const local = shell("bmgr", "list", "transports")
-          .split("\n")
-          .map((line) => line.replace("*", "").trim())
-          .find((line) => /LocalTransport/.test(line));
+        const local = localTransport();
         if (!local) throw new Error("no local backup transport");
         shell("bmgr", "transport", local);
         shell(
@@ -75,6 +77,11 @@ export function android(out, port) {
       },
       save: (app) => shell("bmgr", "backupnow", IDS[app]),
       restore: (app) => shell("bmgr", "restore", "1", IDS[app]),
+      // Otherwise Android restores it into every later install.
+      forget: (app) => {
+        shell("bmgr", "wipe", localTransport(), IDS[app]);
+        shell("bmgr", "enable", "false");
+      },
     },
   };
 }

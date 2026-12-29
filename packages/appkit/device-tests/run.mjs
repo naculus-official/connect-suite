@@ -281,6 +281,7 @@ if (device.backup) {
     const hasKey = await ask("hasKey");
     seen("the key came back from the backup", show(hasKey));
     await refusals("restored");
+    device.backup.forget("app");
   });
 }
 
