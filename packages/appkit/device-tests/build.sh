@@ -23,6 +23,7 @@ if [ "$platform" = android ]; then
   assemble app
   perl -pi -e "s/applicationId 'com.naculus.devicetest'/applicationId 'com.naculus.devicetest.wallet'/" "$gradle"
   perl -pi -e 's/(<data android:scheme=")naculustest"/$1naculuswallet"/' "$manifest"
+  perl -0pi -e 's#</activity>#<intent-filter android:autoVerify="true"><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/><data android:scheme="https" android:host="wallet.example.com"/></intent-filter></activity>#' "$manifest"
   assemble wallet
 else
   (cd ios && pod install)

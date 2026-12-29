@@ -34,6 +34,9 @@ export function android(out, port) {
     launch: (app) =>
       shell("am", "start", "-W", "-n", `${IDS[app]}/${IDS.app}.MainActivity`),
     kill: (app) => shell("am", "force-stop", IDS[app]),
+    // Stands in for the assetlinks.json a real wallet serves from its domain.
+    approveWebLinks: (app, host) =>
+      shell("pm", "set-app-links", "--package", IDS[app], "2", host),
     screenLock: {
       set: () => shell("locksettings", "set-pin", PIN),
       change: () => shell("locksettings", "set-pin", "--old", PIN, "4321"),

@@ -24,6 +24,7 @@ const RECORD = { mnemonic: "synthetic-marker", version: 2 };
 const PHRASE =
   "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
 const PAIRING = `wc:${"ab".repeat(32)}@2?relay-protocol=irn&symKey=${"cd".repeat(32)}`;
+const WEB_HOST = "wallet.example.com";
 const SESSION = { id: "synthetic", walletId: "test", namespaces: {} };
 
 // ─── Talking to the apps ───────────────────────────────────────────────
@@ -120,8 +121,17 @@ async function restart(app = "app") {
   await sleep(500);
   device.launch(app);
 }
+/**
+ * Device commands block this process, so the closed connection of a removed app
+ * is seen only afterwards. Without the pause a command would go to that app.
+ */
+async function remove(app = "app") {
+  device.uninstall(app);
+  await sleep(500);
+  waiting.delete(app);
+}
 async function fresh() {
-  device.uninstall("app");
+  await remove();
   device.resetKeychain?.();
   device.install("app");
   device.launch("app");
@@ -206,7 +216,7 @@ if (device.screenLock) {
 }
 
 await section("Reinstall", async () => {
-  device.uninstall("app");
+  await remove();
   device.install("app");
   device.launch("app");
   const hasKey = await ask("hasKey");
@@ -264,7 +274,7 @@ if (device.backup) {
     device.backup.setUp();
     const log = device.backup.save("app");
     if (!/Success/.test(log)) throw new Error(`backup: ${log.slice(-200)}`);
-    device.uninstall("app");
+    await remove();
     device.install("app");
     seen("restore", device.backup.restore("app").split("\n").pop());
     device.launch("app");
@@ -316,6 +326,23 @@ await section("Deep links", async () => {
     "returning resumes the app",
     back.how,
   );
+
+  if (device.approveWebLinks) {
+    device.approveWebLinks("wallet", WEB_HOST);
+    since = events.length;
+    const web = await ask("deepLink", {
+      target: `https://${WEB_HOST}/wc`,
+      uri: PAIRING,
+    });
+    expectThat("deepLink opens the wallet by https link", web, web.ok);
+    const link = await opened("wallet", since);
+    add(
+      new URL(link.url).searchParams.get("uri") === PAIRING ? "pass" : "FAIL",
+      "the https link carries the whole pairing URI",
+      `${link.url.length} characters`,
+    );
+    device.launch("app");
+  }
 
   await ask("saveSession", { session: SESSION });
   device.launch("wallet");
