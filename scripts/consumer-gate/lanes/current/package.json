@@ -1,0 +1,20 @@
+{
+  "name": "consumer-gate-current",
+  "private": true,
+  "description": "Newest third-party versions the packages are checked against",
+  "dependencies": {
+    "@reown/appkit": "1.8.23",
+    "@solana/kit": "8.0.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "esbuild": "0.28.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "typescript": "7.0.2",
+    "viem": "2.57.11",
+    "vue": "3.5.44",
+    "wagmi": "3.7.9",
+    "zod": "4.6.7"
+  }
+}

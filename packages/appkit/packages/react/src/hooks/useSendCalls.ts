@@ -7,6 +7,7 @@ import type {
 import {
   chooseExecutionStrategy,
   getAccountCapabilities,
+  sendCallsInOrder,
   WalletError,
 } from "@naculus/connect-core";
 import { useCallback, useState } from "react";
@@ -116,33 +117,18 @@ export function useSendCalls() {
         // land while a later one fails, so the returned hash is the last
         // transaction and `execution` says how it was sent. A caller that
         // needs all-or-nothing must check `capabilities.atomicBatch` first.
-        let lastHash = "";
-        for (let i = 0; i < calls.length; i++) {
-          const call = calls[i];
-          try {
-            lastHash = extractTransactionHash(
-              await activeClient.sendTransaction(session, {
-                transaction: {
-                  to: call.to,
-                  data: call.data,
-                  value: call.value,
-                },
-                chainId: targetChain,
-              }),
-            );
-          } catch (err) {
-            // The dangerous case for this path: an approve landed and the swap
-            // it was for did not. Say how far it got, because the caller now
-            // has on-chain state it did not ask for and cannot infer the count
-            // from a bare wallet error.
-            throw new WalletError(
-              "tx_failed",
-              `Call ${i + 1} of ${calls.length} failed after ${i} already landed ` +
-                `(sent sequentially — this wallet cannot batch atomically): ` +
-                `${errorMessage(err)}`,
-            );
-          }
-        }
+        //
+        // When a later call fails, the error says how far it got and keeps the
+        // hashes: the caller now has on-chain state it did not ask for.
+        const hashes = await sendCallsInOrder(calls, async (call) =>
+          extractTransactionHash(
+            await activeClient.sendTransaction(session, {
+              transaction: { to: call.to, data: call.data, value: call.value },
+              chainId: targetChain,
+            }),
+          ),
+        );
+        const lastHash = hashes[hashes.length - 1];
         setStatus("submitted");
         setBatchHash(lastHash);
         return lastHash;

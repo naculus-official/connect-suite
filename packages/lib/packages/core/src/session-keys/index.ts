@@ -30,6 +30,7 @@ export {
 export {
   decryptPrivateKey,
   encryptPrivateKey,
+  openSessionKey,
   SessionKeyStorage,
 } from "./storage";
 

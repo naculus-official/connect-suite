@@ -21,8 +21,7 @@
   JSX
   Locale
   SeparatorOrientation
-./components/*: ./dist/types/components/*.d.ts (pattern)
-./dist/components/*: ./dist/types/components/*.d.ts (pattern)
+./components/*: ./dist/components/*.d.ts (pattern)
 ./dist/*: ./dist/types/* (pattern)
 ./loader:
   * from ../dist/types/components

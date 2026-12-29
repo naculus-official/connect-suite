@@ -121,6 +121,10 @@ jobs:
       # clean consumer, so cross-package ranges are checked as shipped.
       - name: Cross-package dependency matrix
         run: pnpm run test:matrix
+      # Installs every package from a pinned lock, then compiles, loads and
+      # bundles each exported entry point.
+      - name: Clean consumer gate
+        run: pnpm run test:consumer
 
   docs:
     name: Public docs

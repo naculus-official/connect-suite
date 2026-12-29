@@ -129,6 +129,10 @@ Guides:
 - [Paying x402 from an external wallet](docs/guides/x402-external-wallet.md) — MetaMask, Coinbase Wallet, Rabby, OKX or Phantom with `walletX402Signer` + `createX402Fetch`, then `verifyX402Settlement`.
 - [Charging with x402 on your server](docs/guides/x402-server.md) — `requirePayment` + `settlePayment`, settled with viem.
 - [Periodic authorization](docs/guides/periodic-authorization.md) — per-period spending limits, enforced by the device or on chain.
+- [Wallet recovery](docs/guides/wallet-recovery.md) — what each recovery path needs, and how it fails.
+- [Upgrading session keys](docs/guides/session-key-binding.md) — keys from 0.15 and earlier stop signing; what the user and the app have to do.
+- [Non-atomic batches](docs/guides/batch-recovery.md) — partial and unknown results, and retrying without sending twice.
+- [Consumer compatibility](docs/guides/consumer-compatibility.md) — tested versions, unverified cases and rolling back.
 
 Reference: [docs overview](docs/README.md), [architecture](docs/ARCHITECTURE.md).
 

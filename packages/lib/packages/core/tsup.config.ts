@@ -5,6 +5,8 @@ export default defineConfig({
   entry: {
     index: "src/index.ts",
     cctp: "src/routes/providers/CctpBridgeProvider.ts",
+    // Only apps that recover non-atomic batches need the ledger.
+    batch: "src/batch/batch-ledger.ts",
     // Signing primitives only: the wallet-engine crypto worker bundles this
     // entry and must not pull in the rest of core.
     signing: "src/signing/index.ts",

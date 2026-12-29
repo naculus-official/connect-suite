@@ -39,7 +39,11 @@ export class LocalStorageAdapter implements StorageAdapter {
     try {
       return JSON.parse(atob(raw)) as WalletData;
     } catch {
-      return null;
+      // Not "no wallet": that would invite creating one over this record.
+      throw new WalletError(
+        "decryption_failed",
+        "The stored wallet record is damaged.",
+      );
     }
   }
 

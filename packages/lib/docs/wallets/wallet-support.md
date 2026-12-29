@@ -210,3 +210,32 @@ Desktop   Mobile
         │   Modal     │
         └─────────────┘
 ```
+
+## Choosing and swapping providers
+
+No wallet is required. Injected wallets, WalletConnect and the embedded
+wallet all implement `UniversalConnector`; register the ones you want and
+use `ConnectorManager` for everything after that:
+
+```ts
+const manager = createConnectorManager();
+manager.register("external", createEIP6963Connector());
+manager.register("embedded", createPocketConnector({ encryptionPassphrase }));
+
+const session = await manager.connect("external");
+await manager.signMessage({ message, account: session.namespaces.eip155.accounts[0] });
+```
+
+What holds for every provider:
+
+- A session belongs to the connector named in `session.connectorId`.
+  `reconnect` goes back to that connector, never to another active one.
+- `signMessage` refuses an account the session does not hold.
+- After `disconnect` nothing can be signed, even if the wallet did not answer.
+- An operation the provider lacks throws `WalletError` with code
+  `method_unsupported`. Ask `getAccountCapabilities` before relying on batching
+  or sponsored gas.
+- Connecting and signing a message never request a token approval.
+
+The same application flow is run against all three connectors over mock
+transports in `packages/connector-embedded/src/provider-substitution.test.ts`.

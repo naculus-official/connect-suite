@@ -20,8 +20,14 @@ import { secp256k1 } from "@noble/curves/secp256k1.js";
 import { hmac } from "@noble/hashes/hmac.js";
 import { pbkdf2 } from "@noble/hashes/pbkdf2.js";
 import { sha256 } from "@noble/hashes/sha2.js";
-import { bytesToHex, hexToBytes, randomBytes } from "@noble/hashes/utils.js";
+import {
+  bytesToHex,
+  hexToBytes,
+  randomBytes,
+  utf8ToBytes,
+} from "@noble/hashes/utils.js";
 
+import { type AsyncOperation, withAdapterLock } from "../adapter-lock";
 import type { StorageAdapter } from "../storage";
 import { MemoryStorageAdapter } from "../storage";
 import { createSessionKeyError } from "./errors";
@@ -59,15 +65,6 @@ function assertIterationFloor(
   }
 }
 const STORAGE_KEY = "session_keys";
-
-type AsyncOperation<T> = () => Promise<T>;
-
-/**
- * A process-local fallback for runtimes without the Web Locks API. Browser
- * tabs use navigator.locks below, while this map keeps multiple managers in
- * the same process serialized (including tests and SSR).
- */
-const processLocks = new WeakMap<StorageAdapter, Map<string, Promise<void>>>();
 
 // ─── Key derivation and legacy compatibility ──────────────────────────
 
@@ -242,6 +239,92 @@ export function decryptPrivateKey(
   return `0x${bytesToHex(plaintext)}`;
 }
 
+// ─── Session key records ───────────────────────────────────────────────
+
+type BoundFacts = Pick<StoredSessionKey, "id" | "createdAt" | "scope">;
+
+/** JSON with sorted keys, so the text does not depend on how it was stored. */
+function canonicalJson(value: unknown): string {
+  return JSON.stringify(value, (key, raw) => {
+    const item = bigintReplacer(key, raw);
+    return item && typeof item === "object" && !Array.isArray(item)
+      ? Object.fromEntries(
+          Object.entries(item).sort(([a], [b]) => (a < b ? -1 : 1)),
+        )
+      : item;
+  });
+}
+
+/**
+ * Digest of what is fixed when a session key is created. Status, counters and
+ * the owner's authorization change later and are not covered.
+ */
+function recordBinding(
+  { id, createdAt, scope }: BoundFacts,
+  publicKey: string,
+): `0x${string}` {
+  const facts = canonicalJson([
+    "naculus-evm-session-key/v1",
+    id,
+    createdAt,
+    publicKey,
+    scope,
+  ]);
+  return `0x${bytesToHex(sha256(utf8ToBytes(facts)))}`;
+}
+
+/** Seal a session key's private key to the record it belongs to. */
+export function sealSessionKey(
+  record: BoundFacts,
+  privateKey: `0x${string}`,
+  publicKey: `0x${string}`,
+  password: string,
+  iterations?: number,
+  options?: { unsafeAllowWeakKdf?: boolean },
+): EncryptedKeyPair {
+  return {
+    ...encryptPrivateKey(
+      privateKey,
+      password,
+      undefined,
+      iterations,
+      recordBinding(record, publicKey),
+      options,
+    ),
+    publicKey,
+    binding: "record-v1",
+  };
+}
+
+/**
+ * Open the private key of a stored EVM session key.
+ *
+ * Fails when the scope, id, creation time or public key is not what the key
+ * was sealed with. A record without a binding (written by 0.15 or earlier) is refused;
+ * `decryptPrivateKey(record.keyPair, password)` opens those, to move funds
+ * off the key's address.
+ */
+export function openSessionKey(
+  record: StoredSessionKey,
+  password: string,
+): `0x${string}` {
+  const { keyPair } = record;
+  try {
+    if (keyPair.binding === "record-v1") {
+      return decryptPrivateKey(
+        { ...keyPair, publicKey: recordBinding(record, keyPair.publicKey) },
+        password,
+      );
+    }
+  } catch {
+    // Reported below; the cipher's own error says nothing more.
+  }
+  throw createSessionKeyError(
+    "session_key_encryption_failed",
+    "Wrong encryption key, or the record was altered",
+  );
+}
+
 // ─── Storage Persistence ───────────────────────────────────────────────
 
 /**
@@ -266,54 +349,6 @@ export function bigintReviver(_key: string, value: unknown): unknown {
     return BigInt((value as Record<string, string>).__bigint__);
   }
   return value;
-}
-
-/**
- * Serialize `operation` under `processKey` within this runtime (per storage
- * adapter) and under the Web Lock `webLockName` across browser tabs, where
- * navigator.locks exists. Shared by the EVM and Solana session-key stores.
- */
-export async function withAdapterLock<T>(
-  adapter: StorageAdapter,
-  processKey: string,
-  webLockName: string,
-  operation: AsyncOperation<T>,
-): Promise<T> {
-  const runInProcess = async (): Promise<T> => {
-    let locks = processLocks.get(adapter);
-    if (!locks) {
-      locks = new Map();
-      processLocks.set(adapter, locks);
-    }
-
-    const previous = locks.get(processKey) ?? Promise.resolve();
-    let release!: () => void;
-    const gate = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    locks.set(processKey, gate);
-    await previous.catch(() => undefined);
-    try {
-      return await operation();
-    } finally {
-      release();
-      if (locks.get(processKey) === gate) locks.delete(processKey);
-    }
-  };
-
-  const locks = (
-    globalThis as typeof globalThis & {
-      navigator?: {
-        locks?: {
-          request<T>(name: string, callback: () => Promise<T>): Promise<T>;
-        };
-      };
-    }
-  ).navigator?.locks;
-  if (locks) {
-    return locks.request(webLockName, runInProcess);
-  }
-  return runInProcess();
 }
 
 /**
@@ -435,6 +470,9 @@ export class SessionKeyStorage {
 
   /**
    * Update the status of a session key (active → revoked / expired).
+   *
+   * Revocation is final: a late expiry update, which runs without the key
+   * lock, must not replace the record that the user withdrew the key.
    */
   async updateStatus(
     id: string,
@@ -446,6 +484,7 @@ export class SessionKeyStorage {
       if (!key) {
         throw createSessionKeyError("session_key_not_found", id);
       }
+      if (key.status === "revoked") return;
       key.status = status;
       await this.persistAll(keys);
     });

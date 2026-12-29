@@ -19,6 +19,7 @@ import {
   normalizeEip5792Capabilities,
   requestPermissions,
   scopeRequestFrom,
+  sendCallsInOrder,
   WalletError,
 } from "@naculus/connect-core";
 import { EIP6963_ANNOUNCE_EVENT, EIP6963_REQUEST_EVENT } from "./discovery";
@@ -1318,20 +1319,16 @@ class EIP6963ConnectorImpl implements UniversalConnector {
       // Sending the calls one at a time is exactly the partial execution the
       // caller ruled out, and it would be indistinguishable from success.
       if (options?.atomicRequired || options?.paymasterService) throw error;
-      const txHashes: string[] = [];
-      for (const call of calls) {
-        const hash = await eip6963Session.wallet.provider.request({
-          method: "eth_sendTransaction",
-          params: [
-            {
-              from: fromAccount,
-              ...normalizeBatchCall(call),
-            },
-          ],
-        });
-        txHashes.push(hash as string);
-      }
-      return txHashes.length === 1 ? txHashes[0] : txHashes.join(",");
+      const { provider } = eip6963Session.wallet;
+      const txHashes = await sendCallsInOrder(
+        calls,
+        (call) =>
+          provider.request({
+            method: "eth_sendTransaction",
+            params: [{ from: fromAccount, ...normalizeBatchCall(call) }],
+          }) as Promise<string>,
+      );
+      return txHashes.join(",");
     }
   }
 

@@ -1,6 +1,7 @@
 @naculus/connector-embedded
 .:
   createPocketConnector
+  NewWalletOptions
   PocketConfig
   PocketConnector
   PocketConnectorClass
