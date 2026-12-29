@@ -59,6 +59,7 @@ export {
   EMBEDDED_SESSION_KEYS_PREFIX,
   type EmbeddedSessionKeyOptions,
   LEGACY_SESSION_KEYS_STORAGE_KEY,
+  sessionKeyEncryptionKey,
 } from "./session-keys/embedded";
 export type {
   ScopeCheckResult,

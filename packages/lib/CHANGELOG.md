@@ -9,6 +9,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Breaking
 
+- **EVM session keys created by earlier releases no longer sign** (`@naculus/connect-core`, `@naculus/wallet-engine`) — a session key is now sealed to its scope, id, creation time and public key, so editing the stored scope makes it fail with `session_key_encryption_failed` instead of widening the permission. Keys from 0.15 and earlier have no such binding: they are listed as `expired`, signing and authorizing throw `session_key_expired`, and the user has to authorize a new key once. Before you upgrade users, read [upgrading session keys](docs/guides/session-key-binding.md): on-chain delegations stay valid until revoked, and the old key's address may hold funds.
 - **Creating a wallet no longer replaces a stored one that cannot be opened** (`@naculus/wallet-engine`, `@naculus/connector-embedded`) — with `autoSave` on, `generate()` / `importMnemonic()` (`generateWallet()` / `importFromMnemonic()` on the connector) now fail with `stored_wallet_unreadable` and change nothing when the stored record is damaged, sealed under another passphrase or from a newer release. Pass `{ overwriteUnreadable: true }` after the user has confirmed. When a record is stored, both calls now ask for its passphrase unless it was already proven in this session. See [wallet recovery](docs/guides/wallet-recovery.md#creating-a-wallet-when-one-is-already-stored).
 - **Damaged localStorage bytes are `decryption_failed`, not "no wallet"** (`@naculus/wallet-engine`) — `LocalStorageAdapter.load()` returned `null`, which made `connect()` create a wallet over the record.
 - **Period spend is passed as `periodUsage: { periodIndex, spent }`** (`@naculus/connect-core`). `periodSpentSoFar` is removed. The evaluator checks `periodIndex` against the period `at` falls in: an earlier record counts as zero, a later or missing record is refused (`invalid-authorization` when malformed).
@@ -17,6 +18,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Added
 
+- **`openSessionKey(record, password)`** (`@naculus/connect-core`) opens a bound session key record, and `sessionKeyEncryptionKey(seed)` is exported from `@naculus/wallet-engine`, so an app can move funds off a session key's address.
 - **`encryptionPassphrase` is told when it must unlock** (`@naculus/wallet-engine`, `@naculus/connect-core`) — it receives `"unlock"` when the answer has to open an existing record. `PassphraseGate.request` uses this over `expect()`.
 - **`BatchLedger` for non-atomic batches** (`@naculus/connect-core/batch`) — stores each call before the wallet is asked, tells `not_sent`, `unknown`, `sent`, `confirmed` and `reverted` apart, survives a restart, and never sends a call twice while its outcome is unknown. See [non-atomic batches](docs/guides/batch-recovery.md). `sendCallsInOrder`, `classifyFailedSend` and `getPartialSendDetails` are exported from `@naculus/connect-core` for connectors.
 

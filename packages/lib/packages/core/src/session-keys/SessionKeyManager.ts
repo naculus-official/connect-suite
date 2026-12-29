@@ -38,11 +38,7 @@ import {
   type FrameworkExecution,
 } from "./delegation-framework";
 import { createSessionKeyError } from "./errors";
-import {
-  decryptPrivateKey,
-  encryptPrivateKey,
-  SessionKeyStorage,
-} from "./storage";
+import { openSessionKey, SessionKeyStorage, sealSessionKey } from "./storage";
 import {
   type SessionKeyTypedDataRequest,
   sessionKeyAddress,
@@ -103,6 +99,8 @@ type TokenSpendDecodeResult =
   | { spend?: never; reason: string }
   | { spend?: never; reason?: never };
 
+const UNBOUND_KEY =
+  "It was created by an earlier release and has to be authorized again.";
 const ERC20_TRANSFER_SELECTOR = "0xa9059cbb";
 const ERC20_TRANSFER_FROM_SELECTOR = "0x23b872dd";
 
@@ -379,22 +377,18 @@ export class SessionKeyManager {
     const publicKeyHex = `0x${bytesToHex(publicKeyBytes)}` as `0x${string}`;
     const privateKeyHex = `0x${bytesToHex(privateKeyBytes)}` as `0x${string}`;
 
-    // Encrypt private key
-    const encrypted = encryptPrivateKey(
-      privateKeyHex,
-      this.encryptionPassword,
-      undefined, // salt (auto-generated)
-      this.config.pbkdf2Iterations,
-      publicKeyHex as `0x${string}`, // pass the computed public key
-      { unsafeAllowWeakKdf: this.config.unsafeAllowWeakKdf },
-    );
-
-    // Create stored record
     const now = Date.now();
+    const fixed = { id: uuidv4(), createdAt: now, scope: fullScope };
     const stored: StoredSessionKey = {
-      id: uuidv4(),
-      keyPair: encrypted,
-      scope: fullScope,
+      ...fixed,
+      keyPair: sealSessionKey(
+        fixed,
+        privateKeyHex,
+        publicKeyHex,
+        this.encryptionPassword,
+        this.config.pbkdf2Iterations,
+        { unsafeAllowWeakKdf: this.config.unsafeAllowWeakKdf },
+      ),
       authorization: {
         signerAddress:
           signerAddress ??
@@ -403,7 +397,6 @@ export class SessionKeyManager {
         rawSignature: undefined,
       },
       status: "active",
-      createdAt: now,
       lastUsedAt: now,
       useCount: 0,
     };
@@ -420,7 +413,8 @@ export class SessionKeyManager {
 
   /**
    * List all session keys (active, revoked, or expired).
-   * Automatically marks expired keys.
+   * Automatically marks expired keys. A key made by 0.15 or earlier, whose scope is
+   * not bound to the key, is listed as expired: it no longer signs.
    */
   async listSessions(): Promise<SessionKeyInfo[]> {
     const keys = await this.refreshCache();
@@ -1355,11 +1349,7 @@ export class SessionKeyManager {
       );
     }
 
-    const privateKey = decryptPrivateKey(
-      stored.keyPair,
-      this.encryptionPassword,
-      this.config.pbkdf2Iterations,
-    );
+    const privateKey = openSessionKey(stored, this.encryptionPassword);
     this.activeBundle = {
       id: stored.id,
       privateKey,
@@ -1713,6 +1703,10 @@ export class SessionKeyManager {
 
     if (stored.status === "expired") {
       throw createSessionKeyError("session_key_expired", stored.id);
+    }
+
+    if (stored.keyPair.binding !== "record-v1") {
+      throw createSessionKeyError("session_key_expired", UNBOUND_KEY);
     }
 
     // Only "active" signs. A record with a missing or unknown status is
@@ -2149,6 +2143,11 @@ export class SessionKeyManager {
     const nowSec = Math.floor(Date.now() / 1000);
 
     for (const key of keys) {
+      // Listed as expired so that hosts ask for a new grant. The stored
+      // record keeps its status: an older release can still use it.
+      if (key.status === "active" && key.keyPair.binding !== "record-v1") {
+        key.status = "expired";
+      }
       if (key.status === "active" && !(key.scope.expiry > nowSec)) {
         key.status = "expired";
         // The status alone: writing this whole snapshot back would undo

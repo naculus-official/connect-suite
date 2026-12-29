@@ -66,6 +66,6 @@ The packages of a group share one version. Roll all of them back together; a mix
 
 1. Restore the lockfile and manifest from the last good commit and install from it: `npm ci`, `pnpm install --frozen-lockfile` or `yarn install --immutable`. This is the only route that also restores third-party versions.
 2. Without a lockfile, set every `@naculus/*` dependency to the earlier exact version (no `^`), then install. `npm ls @naculus/connect-core` must show one version.
-3. Check the stored data before rolling back a wallet. An older release may not read a record that a newer one wrote; see [wallet recovery](./wallet-recovery.md).
+3. Check the stored data before rolling back a wallet. An older release may not read a record that a newer one wrote; see [wallet recovery](./wallet-recovery.md). Session keys sealed to their scope do not open in 0.15 or earlier; authorize new ones after rolling back.
 
 Published versions are immutable, so a rollback never needs a new publish.

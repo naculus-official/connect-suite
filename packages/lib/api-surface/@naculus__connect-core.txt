@@ -265,6 +265,7 @@
   Notifier
   type NotifierOptions
   type OpenChannelTransaction
+  openSessionKey
   OPTIMISM_TOKENS
   parseBigInt
   parseCaip10
