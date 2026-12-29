@@ -6,8 +6,6 @@
  * the "wallet app" a deep link opens. Synthetic values only.
  */
 import "@walletconnect/react-native-compat";
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import { WalletConnectConnector } from "@naculus/connector-walletconnect";
 import {
   asyncStorageSessionStorage,
   installedWallets,
@@ -15,12 +13,15 @@ import {
   nativeWalletConnect,
   setupNaculusNative,
 } from "@naculus/connect-native";
+import { WalletConnectConnector } from "@naculus/connector-walletconnect";
 import { PocketWallet } from "@naculus/wallet-engine";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { registerRootComponent } from "expo";
 import * as Application from "expo-application";
 import * as SecureStore from "expo-secure-store";
 import { createElement, useEffect, useState } from "react";
 import { Linking, Platform, Text, View } from "react-native";
+import { install } from "react-native-quick-crypto";
 
 const DRIVER = "http://localhost:8765";
 const APP = Application.applicationId?.endsWith(".wallet") ? "wallet" : "app";
@@ -30,6 +31,9 @@ const WALLET = {
   deepLink: "naculuswallet://wc",
 };
 
+// Hermes has no crypto.subtle; the embedded wallet needs it.
+const hermesSubtle = typeof globalThis.crypto?.subtle;
+install();
 setupNaculusNative(Platform.OS);
 
 const storage = () =>
@@ -63,6 +67,7 @@ const commands = {
   env: async () => ({
     os: Platform.OS,
     version: Platform.Version,
+    hermesSubtle,
     subtle: typeof globalThis.crypto?.subtle,
     randomUUID: typeof globalThis.crypto?.randomUUID,
   }),

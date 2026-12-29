@@ -15,7 +15,8 @@ import type { AsyncStorageLike, SecureStoreLike } from "./types";
  * so signing runs on the JS thread. The Keystore makes the sealed record
  * useless off the device and keeps the key out of AsyncStorage. Needs
  * `crypto.getRandomValues` (`react-native-get-random-values`, which
- * `@walletconnect/react-native-compat` installs).
+ * `@walletconnect/react-native-compat` installs). `PocketWallet` also needs
+ * `crypto.subtle` to encrypt the record: `react-native-quick-crypto`.
  */
 export interface KeystoreWalletStorageOptions {
   secureStore: SecureStoreLike;

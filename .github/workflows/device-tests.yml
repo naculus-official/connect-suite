@@ -29,6 +29,7 @@ jobs:
     timeout-minutes: 60
     env:
       IMAGE: system-images;android-35;google_apis;x86_64
+      ANDROID_AVD_HOME: ${{ github.workspace }}/../avd
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -53,6 +54,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo chmod 666 /dev/kvm
+          mkdir -p "$ANDROID_AVD_HOME"
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           yes | sdkmanager --install emulator platform-tools "$IMAGE" > /dev/null || true
@@ -69,7 +71,7 @@ jobs:
         if: failure()
         run: |
           tail -20 "$RUNNER_TEMP/emulator.log" || true
-          adb logcat -d -s ReactNativeJS:V AndroidRuntime:E ReactNative:E BackupManagerService:V | tail -150 || true
+          timeout 60 adb logcat -d -s ReactNativeJS:V AndroidRuntime:E ReactNative:E BackupManagerService:V | tail -150 || true
 
   ios:
     name: iOS simulator

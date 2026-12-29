@@ -57,6 +57,19 @@ function hex2buf(hex: string): Uint8Array {
   return bytes;
 }
 
+/**
+ * Hermes (React Native) has `crypto.getRandomValues` at most. Say so up front
+ * instead of failing on `undefined.importKey`, or worse, reporting a sound
+ * record as one that does not decrypt.
+ */
+function requireWebCrypto(): void {
+  if (globalThis.crypto?.subtle) return;
+  throw new WalletError(
+    "storage_unavailable",
+    "Wallet encryption needs crypto.subtle, which this runtime does not provide. In React Native, install react-native-quick-crypto and call its install() before anything else.",
+  );
+}
+
 async function deriveKey(
   passphrase: string,
   salt: Uint8Array,
@@ -296,6 +309,7 @@ export class EncryptedStorageAdapter implements StorageAdapter {
   private async open(ask: () => Promise<string>): Promise<WalletData | null> {
     const raw = await this.inner.load();
     if (!raw) return null;
+    requireWebCrypto();
 
     const encrypted = (raw as any)._encrypted;
     if (!encrypted) {
@@ -534,6 +548,7 @@ export class EncryptedStorageAdapter implements StorageAdapter {
   }
 
   async save(data: WalletData): Promise<void> {
+    requireWebCrypto();
     const passphrase = await this.passphraseForSave();
     const dataKeyBytes = crypto.getRandomValues(
       new Uint8Array(DATA_KEY_LENGTH),
