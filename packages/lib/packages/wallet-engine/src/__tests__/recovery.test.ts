@@ -15,7 +15,11 @@ import {
 } from "../storage/key-store";
 import type { StorageAdapter } from "../storage/types";
 import type { WalletData } from "../wallet";
-import { type PocketConfig, PocketWallet } from "../wallet";
+import {
+  type NewWalletOptions,
+  type PocketConfig,
+  PocketWallet,
+} from "../wallet";
 
 // Published BIP-39 test vectors. Never funded.
 const PHRASE_A =
@@ -331,5 +335,179 @@ describe("key-store recovery (React Native)", () => {
       code: "decryption_failed",
     });
     expect(slots).toEqual(before);
+  });
+});
+
+describe("a record whose device key is gone", () => {
+  it("is not replaced, and no new key is made", async () => {
+    let key: string | null = null;
+    let blob: string | null = null;
+    const adapter = () =>
+      new KeyStoreStorageAdapter({
+        keyStore: {
+          load: async () => key,
+          save: async (v) => {
+            key = v;
+          },
+          delete: async () => {
+            key = null;
+          },
+        },
+        blobStore: {
+          read: async () => blob,
+          write: async (v) => {
+            blob = v;
+          },
+          remove: async () => {
+            blob = null;
+          },
+        },
+      });
+    await open(adapter()).importMnemonic(PHRASE_A);
+    const before = blob;
+    key = null;
+    await expect(open(adapter()).generate()).rejects.toMatchObject({
+      code: "stored_wallet_unreadable",
+    });
+    expect(key).toBeNull();
+    expect(blob).toBe(before);
+  });
+});
+
+describe("creating a wallet over a stored one", () => {
+  type Create = (
+    wallet: PocketWallet,
+    options?: NewWalletOptions,
+  ) => Promise<WalletData>;
+  const create: [string, Create][] = [
+    ["generate", (w, o) => w.generate(o)],
+    ["importMnemonic", (w, o) => w.importMnemonic(PHRASE_B, o)],
+  ];
+  const unreadable: [string, () => Promise<RecordStore>, string][] = [
+    [
+      "damaged",
+      async () => {
+        const store = await backup();
+        store.record._encrypted.ciphertext = "00";
+        return store;
+      },
+      "decryption_failed",
+    ],
+    [
+      "from a newer release",
+      () => sealed({ version: 3, mnemonic: PHRASE_A }),
+      "invalid_key",
+    ],
+  ];
+
+  for (const [method, run] of create) {
+    it.each(unreadable)(
+      `${method} keeps a record that is %s`,
+      async (_name, make, cause) => {
+        const store = await make();
+        const before = JSON.stringify(store.record);
+        const wallet = open(store);
+        await expect(run(wallet)).rejects.toMatchObject({
+          name: "WalletError",
+          code: "stored_wallet_unreadable",
+          cause: { code: cause },
+        });
+        expect(store.writes).toBe(0);
+        expect(JSON.stringify(store.record)).toBe(before);
+        expect(wallet.hasWallet).toBe(false);
+
+        const data = await run(wallet, { overwriteUnreadable: true });
+        const reopened = open(store);
+        expect(await reopened.load()).toBe(true);
+        expect(reopened.address).toBe(data.address);
+      },
+    );
+
+    it(`${method} keeps a record the passphrase does not open`, async () => {
+      const store = await backup();
+      const asked: unknown[] = [];
+      const wallet = open(store, {
+        encryptionPassphrase: async (purpose) => {
+          asked.push(purpose);
+          return "typo";
+        },
+      });
+      await expect(run(wallet)).rejects.toMatchObject({
+        code: "stored_wallet_unreadable",
+      });
+      expect(asked).toEqual(["unlock"]);
+      expect(await open(store).load()).toBe(true);
+    });
+  }
+
+  it("keeps the loaded wallet signing after a refusal", async () => {
+    const store = await backup();
+    const wallet = open(store);
+    await wallet.load();
+    store.record._encrypted.ciphertext = "00";
+    await expect(wallet.generate()).rejects.toMatchObject({
+      code: "stored_wallet_unreadable",
+    });
+    expect(wallet.address?.toLowerCase()).toBe(ADDRESS_A);
+  });
+
+  it("still replaces a wallet that opens, without asking twice", async () => {
+    const store = await backup();
+    let asked = 0;
+    const wallet = open(store, {
+      encryptionPassphrase: async () => {
+        asked++;
+        return PASSPHRASE;
+      },
+    });
+    await wallet.load();
+    await wallet.importMnemonic(PHRASE_B);
+    expect(asked).toBe(1);
+    expect(store.writes).toBe(1);
+  });
+
+  it("passes a cancelled prompt through and changes nothing", async () => {
+    const store = await backup();
+    const cancelled = new Error("cancelled");
+    const wallet = open(store, {
+      encryptionPassphrase: () => Promise.reject(cancelled),
+    });
+    await expect(wallet.generate()).rejects.toBe(cancelled);
+    expect(store.writes).toBe(0);
+    expect(wallet.hasWallet).toBe(false);
+  });
+
+  it("does not look at storage when autoSave is off", async () => {
+    const store = await backup();
+    store.record._encrypted.ciphertext = "00";
+    await open(store, { autoSave: false }).generate();
+    expect(store.writes).toBe(0);
+  });
+
+  it("does not take a click event for permission", async () => {
+    const store = await backup();
+    store.record._encrypted.ciphertext = "00";
+    const event = { type: "click", overwriteUnreadable: "yes" };
+    await expect(
+      open(store).generate(event as unknown as NewWalletOptions),
+    ).rejects.toMatchObject({ code: "stored_wallet_unreadable" });
+  });
+
+  it("reports damaged localStorage bytes instead of no wallet", async () => {
+    const { LocalStorageAdapter } = await import("../storage/local-storage");
+    const items = new Map([["slot", "%%%"]]);
+    vi.stubGlobal("localStorage", {
+      getItem: (k: string) => items.get(k) ?? null,
+      setItem: (k: string, v: string) => items.set(k, v),
+      removeItem: (k: string) => items.delete(k),
+    });
+    try {
+      await expect(
+        open(new LocalStorageAdapter("slot")).generate(),
+      ).rejects.toMatchObject({ code: "stored_wallet_unreadable" });
+      expect(items.get("slot")).toBe("%%%");
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

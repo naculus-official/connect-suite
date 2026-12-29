@@ -9,12 +9,15 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Breaking
 
+- **Creating a wallet no longer replaces a stored one that cannot be opened** (`@naculus/wallet-engine`, `@naculus/connector-embedded`) — with `autoSave` on, `generate()` / `importMnemonic()` (`generateWallet()` / `importFromMnemonic()` on the connector) now fail with `stored_wallet_unreadable` and change nothing when the stored record is damaged, sealed under another passphrase or from a newer release. Pass `{ overwriteUnreadable: true }` after the user has confirmed. When a record is stored, both calls now ask for its passphrase unless it was already proven in this session. See [wallet recovery](docs/guides/wallet-recovery.md#creating-a-wallet-when-one-is-already-stored).
+- **Damaged localStorage bytes are `decryption_failed`, not "no wallet"** (`@naculus/wallet-engine`) — `LocalStorageAdapter.load()` returned `null`, which made `connect()` create a wallet over the record.
 - **Period spend is passed as `periodUsage: { periodIndex, spent }`** (`@naculus/connect-core`). `periodSpentSoFar` is removed. The evaluator checks `periodIndex` against the period `at` falls in: an earlier record counts as zero, a later or missing record is refused (`invalid-authorization` when malformed).
 - **`signTransactionDelegationRedemption` takes `chainTime {timestamp, inclusionMarginSeconds}`** when the scope has `periodLimits` (`@naculus/connect-core`). Signing is refused in the last `inclusionMarginSeconds` of a period, so a transaction that lands after the period ends is not charged to the wrong period. A `timestamp` more than the shortest period ahead of the device clock is refused.
 - **`sendWithSession` reads the chain timestamp for eip7702 redemptions** (`@naculus/wallet-engine`). It calls `eth_getBlockByNumber("latest")` before signing and passes `chainTime { timestamp, inclusionMarginSeconds: 60 }`, so period-limited payments no longer fail. Every eip7702 redemption now needs that block read, including ones without period limits; if the RPC returns no usable timestamp, the send is refused with `invalid_input`.
 
 ### Added
 
+- **`encryptionPassphrase` is told when it must unlock** (`@naculus/wallet-engine`, `@naculus/connect-core`) — it receives `"unlock"` when the answer has to open an existing record. `PassphraseGate.request` uses this over `expect()`.
 - **`BatchLedger` for non-atomic batches** (`@naculus/connect-core/batch`) — stores each call before the wallet is asked, tells `not_sent`, `unknown`, `sent`, `confirmed` and `reverted` apart, survives a restart, and never sends a call twice while its outcome is unknown. See [non-atomic batches](docs/guides/batch-recovery.md). `sendCallsInOrder`, `classifyFailedSend` and `getPartialSendDetails` are exported from `@naculus/connect-core` for connectors.
 
 ### Fixed

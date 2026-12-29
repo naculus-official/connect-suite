@@ -26,5 +26,33 @@ Session keys are not part of the recovery phrase:
 - Another phrase restored on the same device cannot list, use or revoke the
   previous wallet's keys.
 
-`generate()` and `importMnemonic()` replace the stored record when `autoSave`
-is on, including one that could not be opened. Confirm with the user first.
+## Creating a wallet when one is already stored
+
+With `autoSave` on, `generate()` and `importMnemonic()` first open the stored
+record:
+
+- It opens: it is replaced. Confirm with the user first.
+- It does not open: the call fails with `stored_wallet_unreadable`, and nothing
+  is changed. `error.cause` holds the reason from the table above. Try the
+  passphrase again or update the app before anything else.
+
+To give up the old record, get the user's explicit confirmation and pass
+`{ overwriteUnreadable: true }`. This cannot be undone: without the recovery
+phrase, that wallet is lost.
+
+```ts
+try {
+  await wallet.importMnemonic(phrase);
+} catch (error) {
+  if (!isWalletError(error, "stored_wallet_unreadable")) throw error;
+  if (await userConfirmsLosingTheOldWallet()) {
+    await wallet.importMnemonic(phrase, { overwriteUnreadable: true });
+  }
+}
+```
+
+`save()` writes the loaded wallet without this check.
+
+`encryptionPassphrase` is called with `"unlock"` when the answer has to open an
+existing record, so the prompt can ask for the current passphrase rather than a
+new one.

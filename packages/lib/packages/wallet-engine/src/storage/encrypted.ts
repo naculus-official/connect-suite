@@ -172,13 +172,16 @@ export interface EncryptedStorageOptions {
   prf?: PrfUnlockProvider;
 }
 
+/** Asked for the passphrase; `"unlock"` means it must open a stored record. */
+type AskPassphrase = (purpose?: "unlock") => Promise<string>;
+
 /**
  * EncryptedStorageAdapter — wraps a StorageAdapter with AES-256-GCM.
  */
 export class EncryptedStorageAdapter implements StorageAdapter {
   readonly type = "encrypted" as const;
   private readonly inner: StorageAdapter;
-  private readonly getPassphrase: () => Promise<string>;
+  private readonly getPassphrase: AskPassphrase;
   private readonly prf: PrfUnlockProvider | undefined;
 
   /**
@@ -203,7 +206,7 @@ export class EncryptedStorageAdapter implements StorageAdapter {
 
   constructor(
     inner: StorageAdapter,
-    getPassphrase: () => Promise<string>,
+    getPassphrase: AskPassphrase,
     options: EncryptedStorageOptions = {},
   ) {
     this.inner = inner;
@@ -271,6 +274,26 @@ export class EncryptedStorageAdapter implements StorageAdapter {
   }
 
   async load(): Promise<WalletData | null> {
+    return this.open(() => this.getPassphrase("unlock"));
+  }
+
+  /**
+   * Like `load()`, but tries the passphrase already proven in this session
+   * before asking for one. For checking the stored record ahead of a save.
+   */
+  async loadReusingUnlock(): Promise<WalletData | null> {
+    const known = this.verifiedPassphrase;
+    if (known !== null) {
+      try {
+        return await this.open(async () => known);
+      } catch {
+        // Another tab may have re-sealed the record. Ask below.
+      }
+    }
+    return this.load();
+  }
+
+  private async open(ask: () => Promise<string>): Promise<WalletData | null> {
     const raw = await this.inner.load();
     if (!raw) return null;
 
@@ -294,15 +317,18 @@ export class EncryptedStorageAdapter implements StorageAdapter {
     }
     const { iv, ciphertext, salt } = encrypted as Record<string, unknown>;
     if (!isHex(iv) || !isHex(ciphertext)) throw malformedRecord();
-    if (isV2(encrypted)) return this.loadV2(encrypted);
+    if (isV2(encrypted)) return this.loadV2(encrypted, ask);
     if (version !== undefined || !isHex(salt)) throw malformedRecord();
-    return this.loadV1(encrypted as EncryptedRecordV1);
+    return this.loadV1(encrypted as EncryptedRecordV1, ask);
   }
 
   /** Records written before envelope wrapping. Absent version means
    *  passphrase, which is both true and needs no rewrite to read. */
-  private async loadV1(enc: EncryptedRecordV1): Promise<WalletData> {
-    const passphrase = await this.getPassphrase();
+  private async loadV1(
+    enc: EncryptedRecordV1,
+    ask: () => Promise<string>,
+  ): Promise<WalletData> {
+    const passphrase = await ask();
     const key = await deriveKey(passphrase, hex2buf(enc.salt), KEY_ITERATIONS);
     try {
       const decrypted = await crypto.subtle.decrypt(
@@ -321,7 +347,10 @@ export class EncryptedStorageAdapter implements StorageAdapter {
     }
   }
 
-  private async loadV2(enc: EncryptedRecordV2): Promise<WalletData> {
+  private async loadV2(
+    enc: EncryptedRecordV2,
+    ask: () => Promise<string>,
+  ): Promise<WalletData> {
     const present = (["prf", "passphrase"] as const).filter(
       (m) => enc.wraps[m] !== undefined,
     );
@@ -375,7 +404,7 @@ export class EncryptedStorageAdapter implements StorageAdapter {
       );
     }
     if (!isWrapEntry(passWrap)) throw malformedRecord();
-    const passphrase = await this.getPassphrase();
+    const passphrase = await ask();
     const key = await deriveKey(
       passphrase,
       hex2buf(passWrap.salt),
@@ -444,7 +473,10 @@ export class EncryptedStorageAdapter implements StorageAdapter {
   private async passphraseForSave(): Promise<string> {
     if (this.verifiedPassphrase !== null) return this.verifiedPassphrase;
 
-    const passphrase = await this.getPassphrase();
+    // Only a record opened through PRF has a passphrase to prove here.
+    const passphrase = await (this.openedViaPrf
+      ? this.getPassphrase("unlock")
+      : this.getPassphrase());
     if (passphrase.length === 0) {
       throw new WalletError(
         "invalid_input",

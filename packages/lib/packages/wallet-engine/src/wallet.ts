@@ -12,6 +12,7 @@ import {
   validateFeeParams,
 } from "./fee-oracle";
 import {
+  WalletError as CoreWalletError,
   DELEGATION_FRAMEWORK,
   delegationTypedData,
   type FrameworkExecution,
@@ -143,6 +144,9 @@ export interface PocketConfig {
    * new one. An empty passphrase is refused. Cancel by throwing rather than
    * returning an empty passphrase.
    *
+   * Called with `"unlock"` when the answer has to open an existing record,
+   * so a prompt can ask for the current passphrase instead of a new one.
+   *
    * This is required for every wallet storage backend, including custom
    * adapters, in every runtime. The wallet encrypts records before passing
    * them to an adapter. Without it, construction throws `WalletError` with
@@ -159,7 +163,7 @@ export interface PocketConfig {
    * });
    * ```
    */
-  encryptionPassphrase?: () => Promise<string>;
+  encryptionPassphrase?: (purpose?: "unlock") => Promise<string>;
   /**
    * WebAuthn PRF provider for unlocking encrypted storage.
    *
@@ -267,6 +271,19 @@ export interface PocketConfig {
    *   "worker".
    */
   isolation?: "worker" | "secure";
+}
+
+/** Options for `generate()` and `importMnemonic()`. */
+export interface NewWalletOptions {
+  /**
+   * Replace a stored wallet record that cannot be opened. That record may
+   * still open with the right passphrase, on another release, or once its
+   * device key is back, and replacing it is final: ask the user first.
+   *
+   * Without this the call fails with `stored_wallet_unreadable` and changes
+   * nothing. Has no effect when `autoSave` is off.
+   */
+  overwriteUnreadable?: boolean;
 }
 
 /** Namespaces this wallet can hold keys for. */
@@ -428,6 +445,10 @@ const DEFAULTS: Required<
   chainId: "eip155:1",
 };
 
+/** The encrypting adapter, without its narrower `type`. */
+type WalletStorage = StorageAdapter &
+  Pick<EncryptedStorageAdapter, "loadReusingUnlock">;
+
 type StorableWalletData = Omit<
   WalletData,
   "accounts" | "address" | "privateKey"
@@ -585,7 +606,7 @@ export class PocketWallet {
    */
   private signerEpoch = 0;
   private _ed25519Signer?: Ed25519Signer;
-  private _storage: StorageAdapter;
+  private _storage: WalletStorage;
   private readonly _customStorage: boolean;
 
   private _sessionMgr: SessionKeyManager | null = null;
@@ -649,7 +670,7 @@ export class PocketWallet {
    * AES-GCM encryption is applied when config.encryptionPassphrase is provided.
    * The passphrase callback may be called while encrypted data is loaded or saved.
    */
-  private resolveStorage(config: PocketConfig): StorageAdapter {
+  private resolveStorage(config: PocketConfig): WalletStorage {
     const explicitType = config.storageType;
     const passphrase = config.encryptionPassphrase;
     if (!passphrase) {
@@ -704,9 +725,9 @@ export class PocketWallet {
    */
   private wrapWithEncryption(
     adapter: StorageAdapter,
-    passphrase: (() => Promise<string>) | undefined,
+    passphrase: PocketConfig["encryptionPassphrase"],
     required: boolean,
-  ): StorageAdapter {
+  ): WalletStorage {
     if (passphrase) {
       return new EncryptedStorageAdapter(adapter, passphrase, {
         prf: this.cfg.prfUnlock,
@@ -920,8 +941,41 @@ export class PocketWallet {
     await this._signer.initWithKey(evm.privateKey);
   }
 
-  /** Generate a new random wallet (BIP39 mnemonic) */
-  async generate(): Promise<WalletData> {
+  /**
+   * Refuse to auto-save a new wallet over a record that does not open.
+   *
+   * "Does not open" is not "worthless": a typo in the passphrase, an older
+   * app version or a missing device key all look the same from here, and the
+   * record may be the only copy of the phrase. Runs before anything changes.
+   */
+  private async assertStoredWalletReplaceable(
+    options: NewWalletOptions | undefined,
+  ): Promise<void> {
+    if (!this.cfg.autoSave || options?.overwriteUnreadable === true) return;
+    try {
+      const raw = await this._storage.loadReusingUnlock();
+      if (raw) await this.openRecord(raw);
+    } catch (error) {
+      // Not a verdict on the record: the passphrase prompt was cancelled or
+      // the backend failed. Nothing is written either way.
+      if (!(error instanceof CoreWalletError)) throw error;
+      throw new WalletError(
+        "stored_wallet_unreadable",
+        `A stored wallet exists but cannot be opened, so it was not replaced. ${error.message}`,
+        error,
+      );
+    }
+  }
+
+  /**
+   * Generate a new random wallet (BIP39 mnemonic).
+   *
+   * With `autoSave` it replaces a stored wallet that opens, and refuses with
+   * `stored_wallet_unreadable` when one is stored that does not; see
+   * {@link NewWalletOptions.overwriteUnreadable}.
+   */
+  async generate(options?: NewWalletOptions): Promise<WalletData> {
+    await this.assertStoredWalletReplaceable(options);
     const bip39 = await import("@scure/bip39");
     const wl = await import("@scure/bip39/wordlists/english.js");
 
@@ -944,8 +998,14 @@ export class PocketWallet {
     return this.data;
   }
 
-  /** Recover wallet from a BIP39 mnemonic phrase */
-  async importMnemonic(mnemonic: string): Promise<WalletData> {
+  /**
+   * Recover wallet from a BIP39 mnemonic phrase. Treats a stored wallet the
+   * same way as {@link generate}.
+   */
+  async importMnemonic(
+    mnemonic: string,
+    options?: NewWalletOptions,
+  ): Promise<WalletData> {
     const bip39 = await import("@scure/bip39");
     const wl = await import("@scure/bip39/wordlists/english.js");
 
@@ -955,6 +1015,7 @@ export class PocketWallet {
         "Invalid mnemonic phrase. Please check your recovery words.",
       );
     }
+    await this.assertStoredWalletReplaceable(options);
 
     const seed = await bip39.mnemonicToSeed(mnemonic);
     const accounts = await accountsFromSeed(seed, this.cfg.derivationPath);
@@ -1077,6 +1138,14 @@ export class PocketWallet {
     // Keep an explicitly imported wallet when storage has nothing to restore.
     if (!raw) return this.data !== null;
 
+    this.data = withActiveViews(await this.openRecord(raw));
+    this.dropSessionMgr();
+    await this.initSignerWithKey();
+    return true;
+  }
+
+  /** Validate a stored record and re-derive its keys; changes no state. */
+  private async openRecord(raw: WalletData): Promise<WalletData> {
     const storedVersion = (raw as { version?: unknown }).version;
     if (typeof storedVersion === "number" && storedVersion > 2) {
       throw new WalletError(
@@ -1185,11 +1254,7 @@ export class PocketWallet {
           (account) => account.namespace === stored.namespace,
         )!,
     );
-
-    this.data = withActiveViews(data);
-    this.dropSessionMgr();
-    await this.initSignerWithKey();
-    return true;
+    return data;
   }
 
   /**

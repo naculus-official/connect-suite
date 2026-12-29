@@ -146,6 +146,7 @@ export type {
 } from "./tx-monitor/types";
 export {
   migrateWalletData,
+  type NewWalletOptions,
   type PocketConfig,
   PocketWallet,
   type WalletAccount,

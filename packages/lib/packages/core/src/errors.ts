@@ -53,6 +53,7 @@ export type WalletErrorCode =
   | "timeout"
   | "worker_error"
   | "decryption_failed"
+  | "stored_wallet_unreadable"
   | "storage_quota"
   | "storage_read_failed"
   | "storage_write_failed"
@@ -75,7 +76,12 @@ export class WalletError extends Error {
   details?: unknown;
   cause?: unknown;
 
-  constructor(code: WalletErrorCode, message?: string, details?: unknown, cause?: unknown) {
+  constructor(
+    code: WalletErrorCode,
+    message?: string,
+    details?: unknown,
+    cause?: unknown,
+  ) {
     super(message ?? code);
     this.name = "WalletError";
     this.code = code;

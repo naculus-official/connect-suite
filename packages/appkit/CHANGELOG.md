@@ -7,6 +7,10 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+### Breaking
+
+- **`useEmbeddedWallet` no longer creates a wallet over one that cannot be opened** (`@naculus/connect-appkit-react`, `@naculus/connect-appkit-vue`) — `generateWallet` and `importFromMnemonic` fail with `stored_wallet_unreadable` and keep the stored record. After the user has confirmed, pass `{ overwriteUnreadable: true }`; the React hook then asks for a new passphrase.
+
 ### Added
 
 - **`RedemptionRpc.latestBlock` passes chain time for period-limited eip7702 redemptions** (`@naculus/connect-appkit-core`). For a scope with `periodLimits`, the delegation-framework adapter reads the latest block and the flow passes `chainTime { timestamp, inclusionMarginSeconds: 60 }` to `signTransactionDelegationRedemption`. The method is optional, but without it, or if the block has no usable timestamp, a period-limited redemption is refused with `invalid_input` before signing or broadcast. Redemptions without period limits do not read the block.
