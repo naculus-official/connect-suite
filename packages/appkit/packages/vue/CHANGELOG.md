@@ -1,5 +1,23 @@
 # @naculus/connect-appkit-vue
 
+## 0.16.0
+
+### Minor Changes
+
+- Add a fail-closed session-key rail check and expose re-grant-needed states in the framework hooks and authorization UI.
+- Breaking: `PreparedPolicyExecution` has a new required `request: TransactionRequest` field. Execution adapters must return the exact transaction they will broadcast as `request`, and `digest` must equal its signing hash; signing refuses any mismatch.
+  
+  Breaking: `signPolicyDigest` now takes the `PreparedPolicyExecution` (with its `request`) instead of a bare `digest` and `tx`. Off-chain policies sign the request through connect-core's transaction-bound method, so the signed digest is derived from the transaction rather than trusted from the caller.
+
+### Patch Changes
+
+- Fix embedded wallet connect: the WalletConnect connector is now lazy-loaded behind a proxy, passphrasePrompt is forwarded to createClient, the mount-time embedded restore is skipped when no passphrase source exists, and the client bundle now fits its size budget.
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @naculus/connect-appkit-core@0.16.0
+  - @naculus/connect-appkit-wc@0.16.0
+
 ## 0.15.0 — 2026-10-26
 
 - **Breaking: `useSendWithSession` no longer exposes `signWithSession`** — the composable provides only `checkScope`. Sign transactions with connect-core's `signTransactionWithSessionKey()`.
