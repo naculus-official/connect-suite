@@ -67,6 +67,31 @@ describe("EncryptedStorageAdapter", () => {
     expect((raw as any)._encrypted.ciphertext).toBeDefined();
   });
 
+  it("names the missing crypto.subtle and touches nothing (React Native)", async () => {
+    const inner = new MockStorage();
+    const ask = vi.fn(() => Promise.resolve(PASSPHRASE));
+    const real = globalThis.crypto;
+    await new EncryptedStorageAdapter(inner, ask).save(mockData);
+    const stored = await inner.load();
+    ask.mockClear();
+    vi.stubGlobal("crypto", {
+      getRandomValues: real.getRandomValues.bind(real),
+    });
+    try {
+      const adapter = new EncryptedStorageAdapter(inner, ask);
+      const missing = {
+        code: "storage_unavailable",
+        message: expect.stringContaining("crypto.subtle"),
+      };
+      await expect(adapter.save(mockData)).rejects.toMatchObject(missing);
+      await expect(adapter.load()).rejects.toMatchObject(missing);
+      expect(ask).not.toHaveBeenCalled();
+      expect(await inner.load()).toBe(stored);
+    } finally {
+      vi.stubGlobal("crypto", real);
+    }
+  });
+
   it("round-trips data correctly", async () => {
     const inner = new MockStorage();
     const adapter = new EncryptedStorageAdapter(inner, () =>

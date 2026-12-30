@@ -7,6 +7,8 @@ native pieces `Web3ConnectProvider` needs.
 ```tsx
 // index.js — before anything else
 import "@walletconnect/react-native-compat";
+import { install } from "react-native-quick-crypto"; // embedded wallet only
+install();
 
 // App.tsx
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -83,6 +85,12 @@ file.
 
 **Keep `config` stable** (module scope or `useMemo`): `Web3ConnectProvider`
 rebuilds its client when these objects change identity.
+
+**Embedded wallet encryption:** the wallet seals its record with
+`crypto.subtle`, which Hermes does not provide. Install
+`react-native-quick-crypto` with its peers `react-native-nitro-modules` and
+`react-native-quick-base64`, and call its `install()` in the entry file as
+above. Without it, saving or opening a wallet fails with `storage_unavailable`.
 
 **Randomness:** `crypto.getRandomValues` must exist —
 `@walletconnect/react-native-compat` installs `react-native-get-random-values`;
