@@ -5,15 +5,14 @@ All notable changes are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## 0.17.0 — 2026-12-31
+
+All six packages release in lockstep at 0.17.0 with connect-lib 0.16.0. Migration: see connect-lib `docs/MIGRATION-0.16.md`.
 
 ### Breaking
 
+- **connect-lib 0.16 is required** (all packages) — update `@naculus/connect-core` and the other connect-lib packages together with appkit. EVM session keys created by earlier releases no longer sign, so users authorize a new key once.
 - **`useEmbeddedWallet` no longer creates a wallet over one that cannot be opened** (`@naculus/connect-appkit-react`, `@naculus/connect-appkit-vue`) — `generateWallet` and `importFromMnemonic` fail with `stored_wallet_unreadable` and keep the stored record. After the user has confirmed, pass `{ overwriteUnreadable: true }`; the React hook then asks for a new passphrase.
-
-### Added
-
-- **`RedemptionRpc.latestBlock` passes chain time for period-limited eip7702 redemptions** (`@naculus/connect-appkit-core`). For a scope with `periodLimits`, the delegation-framework adapter reads the latest block and the flow passes `chainTime { timestamp, inclusionMarginSeconds: 60 }` to `signTransactionDelegationRedemption`. The method is optional, but without it, or if the block has no usable timestamp, a period-limited redemption is refused with `invalid_input` before signing or broadcast. Redemptions without period limits do not read the block.
 
 ### Fixed
 
@@ -21,6 +20,17 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - **`useSendCalls` keeps the hashes of a sequential send that stops part way** (`@naculus/connect-appkit-react`) — they are in the error's `details` (read them with `getPartialSendDetails` from `@naculus/connect-core`). The message now says "already sent" instead of "already landed", because no receipt was read, and the error keeps the wallet's code when it has a `WalletError` one. A failure of the first call is passed on unchanged.
 - **`require()` works for the React, UI and Web Components packages** (`@naculus/connect-appkit-react`, `@naculus/connect-appkit-ui`, `@naculus/connect-appkit-wc`) — every CommonJS consumer failed with `ERR_PACKAGE_PATH_NOT_EXPORTED` or `MODULE_NOT_FOUND`, because the component paths declared no condition for `require` and Node read the CommonJS build as ESM. React and UI need Node.js 22.12 or later for `require()`; `import` is unchanged.
 - **`@naculus/connect-appkit-wc/components/*` points at its real type declarations** (`@naculus/connect-appkit-wc`) — the declared `types` path did not exist.
+
+## 0.16.0 — 2026-11-30
+
+The package changelogs list the session-key and policy changes of this release.
+
+### Added
+
+- **`RedemptionRpc.latestBlock` passes chain time for period-limited eip7702 redemptions** (`@naculus/connect-appkit-core`). For a scope with `periodLimits`, the delegation-framework adapter reads the latest block and the flow passes `chainTime { timestamp, inclusionMarginSeconds: 60 }` to `signTransactionDelegationRedemption`. The method is optional, but without it, or if the block has no usable timestamp, a period-limited redemption is refused with `invalid_input` before signing or broadcast. Redemptions without period limits do not read the block.
+
+### Fixed
+
 - **A user rejection with EIP-1193 code 4001 reads as "rejected" in `getUserFriendlyError`** (`@naculus/connect-appkit-react`) — a numeric 4001 on the error, its `cause` or `data.originalError` maps to the same message as a rejection text match.
 - **`useSignMessage` error `cause` carries only `code` and `message`** (`@naculus/connect-appkit-react`, `@naculus/connect-appkit-vue`) — the raw wallet payload is no longer attached to `error.cause`. `code` and `message` on the error are unchanged.
 - **`AppkitConnectButton` shows the WalletConnect QR code** (`@naculus/connect-appkit-react`) — inside a `Web3ConnectProvider`, "Scan QR with any wallet" now calls `startPairing()`, passes the `wc:` URI to the modal and waits on `completePairing()`; before, the modal stayed on "Waiting for connection..." with no QR code. Retry restarts pairing and cancel calls `cancelPairing()`. A consumer that sets `onAppkitStartPairing` (such as the ui package's `ConnectButton`) still runs the flow itself.
