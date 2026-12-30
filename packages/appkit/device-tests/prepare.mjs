@@ -18,10 +18,13 @@ if (!target || (existsSync(target) && readdirSync(target).length > 0)) {
   process.exit(1);
 }
 
+// Include every @naculus/* dependency of these: before a release, npm does not
+// have the version they ask for.
 const PACKAGES = [
   "packages/lib/packages/core",
   "packages/lib/packages/wallet-engine",
   "packages/lib/packages/connector-walletconnect",
+  "packages/lib/packages/payments-x402",
   "packages/appkit/packages/core",
   "packages/appkit/packages/native",
 ];

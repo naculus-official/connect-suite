@@ -5,7 +5,9 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## 0.16.0 — 2026-12-31
+
+Breaking release for session keys, stored wallets and session-key payments. All connect-lib packages release in lockstep at 0.16.0. Migration guide: [MIGRATION-0.16.md](docs/MIGRATION-0.16.md).
 
 ### Breaking
 
