@@ -18,10 +18,10 @@ import {
   type MppCredential,
   type MppTypedDataSigner,
   PAYMENT_RECEIPT_HEADER,
-  type SelectedEvmCharge,
   parseAuthenticate,
   parsePaymentChallenges,
   parsePaymentReceipt,
+  type SelectedEvmCharge,
   selectCharge,
   sessionKeyMppSigner,
   unsupportedReason,
@@ -348,7 +348,9 @@ async function sessionSigner(over: Partial<SessionKeyScope> = {}) {
     rawSignature: `0x${"12".repeat(65)}`,
     message: "test",
   });
-  return sessionKeyMppSigner(manager, info.id);
+  return sessionKeyMppSigner(manager, info.id, {
+    unsafeSkipOwnerAuthorization: true,
+  });
 }
 
 function server(

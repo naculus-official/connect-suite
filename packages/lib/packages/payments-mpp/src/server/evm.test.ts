@@ -17,8 +17,8 @@ import {
 import {
   createChallenge,
   type EvmSubmission,
-  memoryReplayStore,
   type MppEvmRpc,
+  memoryReplayStore,
   type PaymentProblem,
   paymentRequiredResponse,
   problemResponse,
@@ -69,7 +69,9 @@ async function sessionSigner(
     rawSignature: `0x${"12".repeat(65)}`,
     message: "test",
   });
-  return sessionKeyMppSigner(manager, info.id);
+  return sessionKeyMppSigner(manager, info.id, {
+    unsafeSkipOwnerAuthorization: true,
+  });
 }
 
 function chain(balance = 1_000_000n) {
