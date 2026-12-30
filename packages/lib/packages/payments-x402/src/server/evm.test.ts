@@ -670,7 +670,9 @@ describe("round trip with createX402Fetch", () => {
       rawSignature: `0x${"12".repeat(65)}`,
       message: "test",
     });
-    return sessionKeyX402Signer(manager, info.id);
+    return sessionKeyX402Signer(manager, info.id, {
+      unsafeSkipOwnerAuthorization: true,
+    });
   }
 
   it("pays, verifies, settles and returns the receipt", async () => {

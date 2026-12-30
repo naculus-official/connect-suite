@@ -4,8 +4,11 @@ export {
   createPaymentPayload,
   type SelectOptions,
   selectRequirement,
+  type SessionKeyX402SignerOptions,
   sessionKeyX402Signer,
   unsupportedReason,
+  type X402OwnerAuthorization,
+  type X402OwnerSignatureVerifier,
   type X402TypedDataSigner,
 } from "./evm-exact";
 export {
