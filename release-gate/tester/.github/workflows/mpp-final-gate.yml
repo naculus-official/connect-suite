@@ -2,7 +2,7 @@ name: MPP isolated final gate
 
 on:
   push:
-    branches: [feat/senderpay-zerodev-7702]
+    branches: [feat/zerodev-7702]
     paths:
       - .github/workflows/mpp-final-gate.yml
       - release-gate/isolated-mpp/**

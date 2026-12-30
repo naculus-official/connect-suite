@@ -232,7 +232,9 @@ async function paySessionKey(scope: {
   return {
     manager,
     info,
-    signer: await sessionKeyX402Signer(manager, info.id),
+    signer: await sessionKeyX402Signer(manager, info.id, {
+      unsafeSkipOwnerAuthorization: true,
+    }),
   };
 }
 

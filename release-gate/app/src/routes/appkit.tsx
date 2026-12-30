@@ -51,7 +51,7 @@ const SEPOLIA_RPC_URL = 'https://ethereum-sepolia.publicnode.com'
 const SEPOLIA_EXPLORER_URL = 'https://sepolia.etherscan.io'
 // Irrecoverable 1 wei proof receiver. Using the owner itself is not a payment
 // proof and ZeroDev intentionally optimizes same-account calls as Kernel calls.
-const SENDERPAY_TEST_RECIPIENT = '0x000000000000000000000000000000000000dEaD'
+const ZERODEV_TEST_RECIPIENT = '0x000000000000000000000000000000000000dEaD'
 const LIVE_WALLET_STORAGE_KEY = 'naculus_pocket_sepolia_live_v1'
 const POLICY_MANAGER_CONFIG = {
   storagePrefix: 'naculus_appkit_policy_demo_v1',
@@ -412,8 +412,8 @@ function AppKitDemoInner() {
     setZeroDevExecutionEvidence(null)
     delete (window as Window & { __NACULUS_LIVE_TX__?: LiveTransactionEvidence })
       .__NACULUS_LIVE_TX__
-    delete (window as Window & { __SENDERPAY_7702_LIVE__?: ZeroDevUserOperationEvidence })
-      .__SENDERPAY_7702_LIVE__
+    delete (window as Window & { __ZERODEV_7702_LIVE__?: ZeroDevUserOperationEvidence })
+      .__ZERODEV_7702_LIVE__
   }, [embedded.address, wallet.chainId])
 
   useEffect(() => {
@@ -608,7 +608,7 @@ function AppKitDemoInner() {
         maxTotalValue: 10_000_000_000_000_000n,
         maxValuePerTx: 1_000_000_000_000_000n,
         maxTxCount: 5,
-        allowedContracts: [SENDERPAY_TEST_RECIPIENT],
+        allowedContracts: [ZERODEV_TEST_RECIPIENT],
         allowedChainIds: [SEPOLIA_CHAIN_ID],
       })
       setNotice(`Policy ${created.id.slice(0, 8)}… 已由主錢包簽署並持久化。`)
@@ -619,7 +619,7 @@ function AppKitDemoInner() {
 
   function oneWeiPolicyTransaction() {
     return {
-      to: SENDERPAY_TEST_RECIPIENT,
+      to: ZERODEV_TEST_RECIPIENT,
       value: '1',
       data: '0x' as const,
       chainId: SEPOLIA_CHAIN_ID,
@@ -709,8 +709,8 @@ function AppKitDemoInner() {
         timeline,
       )
       setZeroDevExecutionEvidence(evidence)
-      ;(window as Window & { __SENDERPAY_7702_LIVE__?: ZeroDevUserOperationEvidence })
-        .__SENDERPAY_7702_LIVE__ = evidence
+      ;(window as Window & { __ZERODEV_7702_LIVE__?: ZeroDevUserOperationEvidence })
+        .__ZERODEV_7702_LIVE__ = evidence
       // Not "已完成". Two confirmations prove a chain accepted the transaction;
       // they say nothing about whether a recipient can spend anything, and
       // this demo has no settlement leg to ask. describeTimeline is the source

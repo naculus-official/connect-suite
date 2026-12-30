@@ -11,6 +11,7 @@
     "test:lib": "pnpm --dir packages/lib exec vitest run",
     "test:appkit": "pnpm --dir packages/appkit exec vitest run",
     "test:matrix": "node scripts/dependency-matrix.mjs",
+    "test:consumer": "node --test scripts/consumer-gate/lib.test.mjs && node scripts/consumer-gate.mjs",
     "docs:check": "node scripts/docs-check.mjs",
     "typecheck": "tsc --noEmit -p packages/lib/tsconfig.json && tsc --noEmit -p packages/appkit/tsconfig.json",
     "lint": "pnpm --dir packages/lib exec biome lint && pnpm --dir packages/appkit exec biome lint",

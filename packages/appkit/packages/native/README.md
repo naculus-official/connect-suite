@@ -7,6 +7,8 @@ native pieces `Web3ConnectProvider` needs.
 ```tsx
 // index.js — before anything else
 import "@walletconnect/react-native-compat";
+import { install } from "react-native-quick-crypto"; // embedded wallet only
+install();
 
 // App.tsx
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -69,6 +71,10 @@ install only what you use.
 | `coinbaseMobileWallet(provider)` | `@mobile-wallet-protocol/client` | Coinbase Wallet over Mobile Wallet Protocol, connected with `connectInjected("coinbase-mwp")` |
 | `keystoreWalletStorage` | `expo-secure-store` | Embedded wallet record sealed by wallet-engine (AES-256-GCM) under a Keychain / Keystore key (this device, when unlocked) |
 
+What happens when the phone is locked, storage is denied or a wallet app is
+missing, and what has not been tried on a device:
+[platform capabilities](../../docs/platform-capabilities.md).
+
 **Mobile Wallet Adapter is Android-only.** Its native module does not exist
 on iOS, and `@solana-mobile/mobile-wallet-adapter-protocol-kit` throws as
 soon as it is imported there (`TurboModuleRegistry.getEnforcing(...):
@@ -79,6 +85,12 @@ file.
 
 **Keep `config` stable** (module scope or `useMemo`): `Web3ConnectProvider`
 rebuilds its client when these objects change identity.
+
+**Embedded wallet encryption:** the wallet seals its record with
+`crypto.subtle`, which Hermes does not provide. Install
+`react-native-quick-crypto` with its peers `react-native-nitro-modules` and
+`react-native-quick-base64`, and call its `install()` in the entry file as
+above. Without it, saving or opening a wallet fails with `storage_unavailable`.
 
 **Randomness:** `crypto.getRandomValues` must exist —
 `@walletconnect/react-native-compat` installs `react-native-get-random-values`;

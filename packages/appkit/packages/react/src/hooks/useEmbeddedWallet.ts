@@ -2,6 +2,7 @@ import { WalletError } from "@naculus/connect-core";
 import type {
   StorageSecurityReport,
   WalletAccount,
+  NewWalletOptions,
   WalletData,
   WalletNamespace,
 } from "@naculus/connector-embedded";
@@ -59,8 +60,17 @@ export interface UseEmbeddedWalletReturn {
   connectEmbedded: () => Promise<void>;
   /** Load an existing wallet without creating or connecting a new one. */
   restoreWallet: () => Promise<boolean>;
-  generateWallet: () => Promise<WalletData | null>;
-  importFromMnemonic: (mnemonic: string) => Promise<WalletData | null>;
+  /**
+   * Create a wallet. When a wallet is stored that cannot be opened, this
+   * fails with `stored_wallet_unreadable` and keeps it. After the user has
+   * confirmed losing that record, pass `{ overwriteUnreadable: true }`.
+   */
+  generateWallet: (options?: NewWalletOptions) => Promise<WalletData | null>;
+  /** Restore from a recovery phrase; same rule as `generateWallet`. */
+  importFromMnemonic: (
+    mnemonic: string,
+    options?: NewWalletOptions,
+  ) => Promise<WalletData | null>;
   /**
    * Import a raw key in whatever form the user has it.
    *
@@ -214,8 +224,12 @@ export function useEmbeddedWallet(): UseEmbeddedWalletReturn {
    */
   const forgetOnDecryptionFailure = useCallback(
     (err: unknown) => {
-      const code = (err as { code?: unknown } | null)?.code;
-      if (code !== "decryption_failed") return;
+      const { code, cause } = (err ?? {}) as {
+        code?: unknown;
+        cause?: { code?: unknown };
+      };
+      const failed = code === "stored_wallet_unreadable" ? cause?.code : code;
+      if (failed !== "decryption_failed") return;
       getPassphraseGate()?.forget("That passphrase did not open the wallet.");
     },
     [getPassphraseGate],
@@ -301,21 +315,35 @@ export function useEmbeddedWallet(): UseEmbeddedWalletReturn {
     }
   };
 
-  const handleGenerateWallet = async (): Promise<WalletData | null> => {
+  /** Say which question the first save should put to the user. */
+  const expectNewPassphrase = (replacing: boolean) => {
+    const gate = getPassphraseGate();
+    // The held passphrase did not open the record being replaced, so do not
+    // seal the new wallet with it unseen.
+    if (replacing) gate?.forget();
+    gate?.expect("create");
+  };
+
+  const handleGenerateWallet = async (
+    options?: NewWalletOptions,
+  ): Promise<WalletData | null> => {
     setIsBusy(true);
     setError(null);
     try {
       const connector = await getReadyEmbeddedConnector();
-      // The first save will ask for a passphrase. Say which question to put
-      // to the user: prompting "enter your passphrase" for a wallet that does
-      // not exist yet has no right answer.
-      getPassphraseGate()?.expect("create");
-      const w = await connector.generateWallet();
+      // Compared with `true` because this is often passed straight to
+      // onClick, which hands it an event.
+      const replacing = options?.overwriteUnreadable === true;
+      expectNewPassphrase(replacing);
+      const w = replacing
+        ? await connector.generateWallet({ overwriteUnreadable: true })
+        : await connector.generateWallet();
       setWallet(toWalletView(w));
       seedPhraseRef.current = w.mnemonic;
       setBackupPending(true);
       return w;
     } catch (err) {
+      forgetOnDecryptionFailure(err);
       setError(
         err instanceof Error ? err : new Error("Failed to generate wallet"),
       );
@@ -327,21 +355,25 @@ export function useEmbeddedWallet(): UseEmbeddedWalletReturn {
 
   const handleImportFromMnemonic = async (
     mnemonic: string,
+    options?: NewWalletOptions,
   ): Promise<WalletData | null> => {
     setIsBusy(true);
     setError(null);
     try {
       const connector = await getReadyEmbeddedConnector();
-      // The first save will ask for a passphrase. Say which question to put
-      // to the user: prompting "enter your passphrase" for a wallet that does
-      // not exist yet has no right answer.
-      getPassphraseGate()?.expect("create");
-      const w = await connector.importFromMnemonic(mnemonic);
+      const replacing = options?.overwriteUnreadable === true;
+      expectNewPassphrase(replacing);
+      const w = replacing
+        ? await connector.importFromMnemonic(mnemonic, {
+            overwriteUnreadable: true,
+          })
+        : await connector.importFromMnemonic(mnemonic);
       setWallet(toWalletView(w));
       seedPhraseRef.current = null;
       setBackupPending(false);
       return w;
     } catch (err) {
+      forgetOnDecryptionFailure(err);
       setError(
         err instanceof Error ? err : new Error("Failed to import wallet"),
       );

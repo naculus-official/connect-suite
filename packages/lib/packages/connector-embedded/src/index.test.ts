@@ -339,10 +339,23 @@ describe("PocketConnector", () => {
   });
 
   describe("edge cases", () => {
-    it("load() should handle corrupt base64 data", async () => {
+    it("keeps a damaged record instead of treating it as no wallet", async () => {
       localStorageMock.setItem("corrupt_base64", "not-valid-base64!!!");
       const connector = createPocketConnector({ storageKey: "corrupt_base64" });
-      expect(await connector.load()).toBe(false);
+      await expect(connector.load()).rejects.toMatchObject({
+        code: "decryption_failed",
+      });
+      await expect(connector.connect()).rejects.toMatchObject({
+        code: "decryption_failed",
+      });
+      await expect(connector.generateWallet()).rejects.toMatchObject({
+        code: "stored_wallet_unreadable",
+      });
+      expect(localStorageMock.getItem("corrupt_base64")).toBe(
+        "not-valid-base64!!!",
+      );
+      await connector.generateWallet({ overwriteUnreadable: true });
+      expect(await connector.load()).toBe(true);
     });
   });
 

@@ -16,6 +16,7 @@
   selectRequirement
   sessionKeyMismatch
   sessionKeyX402Signer
+  type SessionKeyX402SignerOptions
   svmUnsupportedReason
   unsupportedReason
   verifyX402Settlement
@@ -27,6 +28,8 @@
   X402ErrorCode
   type X402FetchOptions
   type X402FetchResult
+  type X402OwnerAuthorization
+  type X402OwnerSignatureVerifier
   X402PaymentPayload
   X402PaymentRequired
   X402PaymentRequirements

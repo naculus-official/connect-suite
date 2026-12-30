@@ -1,5 +1,22 @@
 # @naculus/connect-native
 
+## 0.17.0
+
+### Minor Changes
+
+- Breaking: needs connect-lib 0.16. Update `@naculus/connect-core` and the other connect-lib packages together with appkit. EVM session keys created by earlier releases no longer sign, so users authorize a new key once. See the connect-lib 0.16 migration guide.
+
+### Patch Changes
+
+- The README now says that the embedded wallet needs `react-native-quick-crypto`: Hermes has no `crypto.subtle`, so a wallet set up as before could not be saved. Without it the error is `storage_unavailable`.
+- An unreadable stored session no longer stops the app when it cannot be deleted either: `asyncStorageSessionStorage` starts without a session.
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @naculus/connect-appkit-core@0.17.0
+  - @naculus/connect-appkit-react@0.17.0
+
 ## 0.16.0
 
 ### Patch Changes

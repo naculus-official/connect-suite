@@ -124,11 +124,16 @@ was never asked, one read `Boolean({ supported: false })` as true, one accepted
 
 Guides:
 
+- [Upgrading from 0.15 to 0.16](docs/MIGRATION-0.16.md) — old EVM session keys stop signing, stored wallets are never replaced unasked, and x402 and MPP signers check the owner's grant.
 - [Upgrading from 0.10 to 0.11](docs/guides/upgrading-to-0.11.md) — the CCTP V2 bridge for native USDC (`@naculus/connect-core/cctp`) and session-key error messages that now end with the reason (match on `code`).
 - [Upgrading from 0.7 to 0.10](docs/guides/upgrading-to-0.10.md) — what changed in 0.8.0–0.10.0 and the one action needed (hand-built `eip7702` scopes).
 - [Paying x402 from an external wallet](docs/guides/x402-external-wallet.md) — MetaMask, Coinbase Wallet, Rabby, OKX or Phantom with `walletX402Signer` + `createX402Fetch`, then `verifyX402Settlement`.
 - [Charging with x402 on your server](docs/guides/x402-server.md) — `requirePayment` + `settlePayment`, settled with viem.
 - [Periodic authorization](docs/guides/periodic-authorization.md) — per-period spending limits, enforced by the device or on chain.
+- [Wallet recovery](docs/guides/wallet-recovery.md) — what each recovery path needs, and how it fails.
+- [Upgrading session keys](docs/guides/session-key-binding.md) — keys from 0.15 and earlier stop signing; what the user and the app have to do.
+- [Non-atomic batches](docs/guides/batch-recovery.md) — partial and unknown results, and retrying without sending twice.
+- [Consumer compatibility](docs/guides/consumer-compatibility.md) — tested versions, unverified cases and rolling back.
 
 Reference: [docs overview](docs/README.md), [architecture](docs/ARCHITECTURE.md).
 

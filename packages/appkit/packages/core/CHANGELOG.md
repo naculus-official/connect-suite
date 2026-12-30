@@ -1,5 +1,11 @@
 # @naculus/connect-appkit-core
 
+## 0.17.0
+
+### Minor Changes
+
+- Breaking: needs connect-lib 0.16. Update `@naculus/connect-core` and the other connect-lib packages together with appkit. EVM session keys created by earlier releases no longer sign, so users authorize a new key once. See the connect-lib 0.16 migration guide.
+
 ## 0.16.0
 
 ### Minor Changes

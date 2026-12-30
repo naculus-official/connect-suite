@@ -269,12 +269,14 @@ payee is the wallet's confirmation UI and the optional `approve` callback.
 
 ### 5.5 x402 / MPP EVM payments
 
-`sessionKeyX402Signer` (`payments-x402/src/evm-exact.ts:39`) and
-`sessionKeyMppSigner` (`payments-mpp/src/evm-charge.ts:46`) call
-`signTypedDataWithSessionKey`, i.e. the path in §5.2 that does **not**
-re-verify the owner's off-chain policy signature — it checks only that one
-is present. The scope stored in the (plaintext) record is what is enforced
-**(inferred consequence: see §6, R4)**.
+`sessionKeyX402Signer` (`payments-x402/src/evm-exact.ts`) and
+`sessionKeyMppSigner` (`payments-mpp/src/evm-charge.ts`) call
+`signTypedDataWithVerifiedOffchainAuthorization`: before every payment it
+rebuilds the owner's grant message from the stored policy, requires it to
+equal the signed message and verifies the owner's signature, so a scope
+edited in the (plaintext) record is refused. This holds only if the caller's
+`expectedMessage` covers the whole scope. `unsafeSkipOwnerAuthorization`
+restores the path in §5.2 that checks only that a signature is present.
 
 x402 sets `validAfter = now − 600 s` (`evm-exact.ts:58`) and
 `validBefore = now + maxTimeoutSeconds`; MPP sets the nonce to
@@ -315,7 +317,7 @@ These are stated from the code; the impact column is **(inferred)**.
 |---|---|---|---|
 | O1 | `isolation: "secure"` is accepted but has no effect. | `wallet.ts:258`, `:574` | Integrators may believe in-memory secrets are encrypted/zeroed. |
 | O2 | Without `encryptionKey`, EVM session-key records are sealed under a password derivable from the public storage prefix. | `SessionKeyManager.ts:123` | At-rest encryption is obfuscation for such hosts. The embedded wallet always supplies a seed-derived key. |
-| O3 | EVM session-key budget counters, status and scope are plaintext and unauthenticated; the AAD binds only the public key. | `storage.ts:194`, `:468` (`incrementUsageUnlocked`) | Same-origin script can reset `accumulated*`/`useCount`, or widen `scope`. The `…WithVerifiedOffchainAuthorization` paths detect a widened scope (the rebuilt message no longer matches); the non-verified paths used by x402/MPP (§5.5) and by `sendWithSession` do not. Counters are unprotected on every path. The Solana manager binds scope into AAD but not `spent`; its total is capped on chain. |
+| O3 | EVM session-key budget counters, status and authorization are plaintext and unauthenticated. The scope, id, creation time and public key are bound into the AAD. | `recordBinding`, `incrementUsageUnlocked` in `storage.ts` | Same-origin script can reset `accumulated*`/`useCount` or a `revoked` status, but a changed `scope` no longer opens the key. The binding is only as strong as the encryption key: see O2. The Solana manager binds scope into AAD but not `spent`; its total is capped on chain. |
 | O4 | `SessionKeyManager` keeps the last decrypted key in `activeBundle` after each signature. | `SessionKeyManager.ts:1309` | Prolongs plaintext key lifetime in memory; cleared only by revoke of that id or `clearAll`. |
 | O5 | Records sealed by the pre-0.2 CTR+HMAC scheme are still decryptable. | `legacyCtrHmacDecrypt`, `storage.ts:86` | Legacy code path in scope for review. |
 | O6 | Expiry is evaluated against the local clock (`Date.now()`) everywhere. | `validateSessionStatus`, Solana `check` | A skewed or manipulated clock extends usable lifetime off chain (on chain, `TimestampEnforcer` and `validBefore` still apply to the chain's clock). |

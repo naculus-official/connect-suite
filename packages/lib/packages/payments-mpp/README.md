@@ -6,8 +6,16 @@ policy-bound Naculus session key.
 ```ts
 import { SessionKeyManager } from "@naculus/connect-core";
 import { createMppFetch, sessionKeyMppSigner } from "@naculus/payments-mpp";
+import { verifyMessage } from "viem";
 
-const signer = await sessionKeyMppSigner(manager, sessionId);
+const signer = await sessionKeyMppSigner(manager, sessionId, {
+  ownerAuthorization: {
+    // Your own builder: the exact message the owner signed for this key.
+    expectedMessage: (policy) => grantMessage(policy),
+    verify: ({ message, signature, signerAddress }) =>
+      verifyMessage({ address: signerAddress, message, signature }),
+  },
+});
 const pay = createMppFetch({ signer, chainIds: [8453] });
 
 const { response, paid, receipt } = await pay("https://api.example.com/data");
@@ -34,6 +42,16 @@ What it does on a `402` with `WWW-Authenticate: Payment` challenges:
    when the challenge selects it). A second `402` is an error, not a second
    payment. A malformed `Payment-Receipt`, or one naming another challenge,
    leaves the paid response intact with `receipt: null`.
+
+## Owner authorization
+
+Before every payment the signer re-checks the owner's grant: it rebuilds the
+message from the stored policy with `expectedMessage`, requires it to equal
+the message the owner signed with `setAuthorization`, and verifies the
+signature with `verify`. Make the message cover the session id, the session
+key address and the whole scope, or an edit to a field it leaves out goes
+unnoticed. `unsafeSkipOwnerAuthorization: true` skips the check; use it only
+where nobody else can write the manager's storage.
 
 ## Token domains
 

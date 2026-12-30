@@ -1,5 +1,21 @@
 # @naculus/connect-appkit-react
 
+## 0.17.0
+
+### Minor Changes
+
+- Breaking: needs connect-lib 0.16. Update `@naculus/connect-core` and the other connect-lib packages together with appkit. EVM session keys created by earlier releases no longer sign, so users authorize a new key once. See the connect-lib 0.16 migration guide.
+- Breaking: `useEmbeddedWallet` no longer creates or imports a wallet over a stored one that cannot be opened. It fails with `stored_wallet_unreadable` and keeps the stored record. After the user has confirmed, pass `{ overwriteUnreadable: true }`.
+
+### Patch Changes
+
+- `useSendCalls` keeps the hashes of a sequential send that stops part way, in the error's `details`.
+- `require()` works again. React and UI need Node.js 22.12 or later for it; `import` is unchanged. The `components/*` type path of the Web Components package is fixed.
+- Updated dependencies
+- Updated dependencies
+  - @naculus/connect-appkit-core@0.17.0
+  - @naculus/connect-appkit-wc@0.17.0
+
 ## 0.16.0
 
 ### Minor Changes

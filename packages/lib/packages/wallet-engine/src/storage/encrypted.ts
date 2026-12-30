@@ -57,6 +57,19 @@ function hex2buf(hex: string): Uint8Array {
   return bytes;
 }
 
+/**
+ * Hermes (React Native) has `crypto.getRandomValues` at most. Say so up front
+ * instead of failing on `undefined.importKey`, or worse, reporting a sound
+ * record as one that does not decrypt.
+ */
+function requireWebCrypto(): void {
+  if (globalThis.crypto?.subtle) return;
+  throw new WalletError(
+    "storage_unavailable",
+    "Wallet encryption needs crypto.subtle, which this runtime does not provide. In React Native, install react-native-quick-crypto and call its install() before anything else.",
+  );
+}
+
 async function deriveKey(
   passphrase: string,
   salt: Uint8Array,
@@ -126,6 +139,38 @@ function isV2(enc: unknown): enc is EncryptedRecordV2 {
   );
 }
 
+/**
+ * A damaged record, reported the same way as a wrong key: the wallet cannot
+ * be opened, and nothing about the stored bytes has been changed.
+ */
+function malformedRecord(): WalletError {
+  return new WalletError(
+    "decryption_failed",
+    "Encrypted wallet data is missing or corrupted",
+  );
+}
+
+function isHex(value: unknown): value is string {
+  return typeof value === "string" && /^(?:[0-9a-f]{2})+$/i.test(value);
+}
+
+/** Far above any count this package writes; stops a damaged one from hanging. */
+const MAX_KEY_ITERATIONS = 10_000_000;
+
+function isWrapEntry(value: unknown): value is WrapEntry {
+  if (!value || typeof value !== "object") return false;
+  const { salt, iv, key, iterations } = value as Record<string, unknown>;
+  return (
+    isHex(salt) &&
+    isHex(iv) &&
+    isHex(key) &&
+    (iterations === undefined ||
+      (Number.isInteger(iterations) &&
+        (iterations as number) > 0 &&
+        (iterations as number) <= MAX_KEY_ITERATIONS))
+  );
+}
+
 // ── Adapter ───────────────────────────────────────────────────────
 
 export interface EncryptedStorageOptions {
@@ -140,13 +185,16 @@ export interface EncryptedStorageOptions {
   prf?: PrfUnlockProvider;
 }
 
+/** Asked for the passphrase; `"unlock"` means it must open a stored record. */
+type AskPassphrase = (purpose?: "unlock") => Promise<string>;
+
 /**
  * EncryptedStorageAdapter — wraps a StorageAdapter with AES-256-GCM.
  */
 export class EncryptedStorageAdapter implements StorageAdapter {
   readonly type = "encrypted" as const;
   private readonly inner: StorageAdapter;
-  private readonly getPassphrase: () => Promise<string>;
+  private readonly getPassphrase: AskPassphrase;
   private readonly prf: PrfUnlockProvider | undefined;
 
   /**
@@ -171,7 +219,7 @@ export class EncryptedStorageAdapter implements StorageAdapter {
 
   constructor(
     inner: StorageAdapter,
-    getPassphrase: () => Promise<string>,
+    getPassphrase: AskPassphrase,
     options: EncryptedStorageOptions = {},
   ) {
     this.inner = inner;
@@ -239,8 +287,29 @@ export class EncryptedStorageAdapter implements StorageAdapter {
   }
 
   async load(): Promise<WalletData | null> {
+    return this.open(() => this.getPassphrase("unlock"));
+  }
+
+  /**
+   * Like `load()`, but tries the passphrase already proven in this session
+   * before asking for one. For checking the stored record ahead of a save.
+   */
+  async loadReusingUnlock(): Promise<WalletData | null> {
+    const known = this.verifiedPassphrase;
+    if (known !== null) {
+      try {
+        return await this.open(async () => known);
+      } catch {
+        // Another tab may have re-sealed the record. Ask below.
+      }
+    }
+    return this.load();
+  }
+
+  private async open(ask: () => Promise<string>): Promise<WalletData | null> {
     const raw = await this.inner.load();
     if (!raw) return null;
+    requireWebCrypto();
 
     const encrypted = (raw as any)._encrypted;
     if (!encrypted) {
@@ -253,14 +322,27 @@ export class EncryptedStorageAdapter implements StorageAdapter {
       );
     }
 
-    if (isV2(encrypted)) return this.loadV2(encrypted);
-    return this.loadV1(encrypted as EncryptedRecordV1);
+    const version = (encrypted as { v?: unknown }).v;
+    if (typeof version === "number" && version > 2) {
+      throw new WalletError(
+        "decryption_failed",
+        `This wallet was saved in storage format ${version}, which this release cannot read. Update the app; the record was not changed.`,
+      );
+    }
+    const { iv, ciphertext, salt } = encrypted as Record<string, unknown>;
+    if (!isHex(iv) || !isHex(ciphertext)) throw malformedRecord();
+    if (isV2(encrypted)) return this.loadV2(encrypted, ask);
+    if (version !== undefined || !isHex(salt)) throw malformedRecord();
+    return this.loadV1(encrypted as EncryptedRecordV1, ask);
   }
 
   /** Records written before envelope wrapping. Absent version means
    *  passphrase, which is both true and needs no rewrite to read. */
-  private async loadV1(enc: EncryptedRecordV1): Promise<WalletData> {
-    const passphrase = await this.getPassphrase();
+  private async loadV1(
+    enc: EncryptedRecordV1,
+    ask: () => Promise<string>,
+  ): Promise<WalletData> {
+    const passphrase = await ask();
     const key = await deriveKey(passphrase, hex2buf(enc.salt), KEY_ITERATIONS);
     try {
       const decrypted = await crypto.subtle.decrypt(
@@ -279,7 +361,10 @@ export class EncryptedStorageAdapter implements StorageAdapter {
     }
   }
 
-  private async loadV2(enc: EncryptedRecordV2): Promise<WalletData> {
+  private async loadV2(
+    enc: EncryptedRecordV2,
+    ask: () => Promise<string>,
+  ): Promise<WalletData> {
     const present = (["prf", "passphrase"] as const).filter(
       (m) => enc.wraps[m] !== undefined,
     );
@@ -298,8 +383,9 @@ export class EncryptedStorageAdapter implements StorageAdapter {
     // that needs no typing. A failure here falls through to the passphrase
     // rather than stopping, so a replaced or unavailable authenticator does
     // not lock a user out of a record the passphrase still opens.
+    // A damaged PRF wrap is skipped for the same reason.
     const prfWrap = enc.wraps.prf;
-    if (prfWrap) {
+    if (isWrapEntry(prfWrap)) {
       const salt = hex2buf(prfWrap.salt);
       this.prfSalt = salt;
       const key = await this.prfKeyFor(salt);
@@ -331,7 +417,8 @@ export class EncryptedStorageAdapter implements StorageAdapter {
         "This wallet is sealed to a passkey that is not available here, and has no passphrase fallback",
       );
     }
-    const passphrase = await this.getPassphrase();
+    if (!isWrapEntry(passWrap)) throw malformedRecord();
+    const passphrase = await ask();
     const key = await deriveKey(
       passphrase,
       hex2buf(passWrap.salt),
@@ -400,7 +487,10 @@ export class EncryptedStorageAdapter implements StorageAdapter {
   private async passphraseForSave(): Promise<string> {
     if (this.verifiedPassphrase !== null) return this.verifiedPassphrase;
 
-    const passphrase = await this.getPassphrase();
+    // Only a record opened through PRF has a passphrase to prove here.
+    const passphrase = await (this.openedViaPrf
+      ? this.getPassphrase("unlock")
+      : this.getPassphrase());
     if (passphrase.length === 0) {
       throw new WalletError(
         "invalid_input",
@@ -458,6 +548,7 @@ export class EncryptedStorageAdapter implements StorageAdapter {
   }
 
   async save(data: WalletData): Promise<void> {
+    requireWebCrypto();
     const passphrase = await this.passphraseForSave();
     const dataKeyBytes = crypto.getRandomValues(
       new Uint8Array(DATA_KEY_LENGTH),

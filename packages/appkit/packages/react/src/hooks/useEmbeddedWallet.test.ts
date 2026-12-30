@@ -475,4 +475,79 @@ describe("useEmbeddedWallet", () => {
 
     expect(result.current.isBusy).toBe(false);
   });
+
+  describe("a stored wallet that cannot be opened", () => {
+    const refusal = (causeCode: string) =>
+      Object.assign(new Error("not replaced"), {
+        code: "stored_wallet_unreadable",
+        cause: { code: causeCode },
+      });
+    const created = {
+      mnemonic: "test test test test test test test test test test test junk",
+      address: "0x1234567890123456789012345678901234567890",
+      createdAt: 1,
+    };
+
+    function setup() {
+      mockUseWeb3.mockReturnValue({
+        connectEmbedded: vi.fn(),
+        status: "disconnected",
+      });
+      const calls: string[] = [];
+      const gate = {
+        expect: vi.fn((intent: string) => calls.push(`expect:${intent}`)),
+        forget: vi.fn(() => calls.push("forget")),
+      };
+      mockGetClient.mockReturnValue({
+        embeddedConnector: mockConnector,
+        getEmbeddedConnector: vi.fn().mockResolvedValue(mockConnector),
+        passphraseGate: gate,
+      });
+      return { calls, ...renderHook(() => useEmbeddedWallet()) };
+    }
+
+    it("reports the refusal and lets the user retry the passphrase", async () => {
+      mockConnector.generateWallet
+        .mockReset()
+        .mockRejectedValue(refusal("decryption_failed"));
+      const { result, calls } = setup();
+      await act(async () => {
+        expect(await result.current.generateWallet()).toBeNull();
+      });
+      expect(result.current.error).toMatchObject({
+        code: "stored_wallet_unreadable",
+      });
+      expect(result.current.hasWallet).toBe(false);
+      expect(calls).toEqual(["expect:create", "forget"]);
+    });
+
+    it("keeps the passphrase when it was not the problem", async () => {
+      mockConnector.generateWallet
+        .mockReset()
+        .mockRejectedValue(refusal("invalid_key"));
+      const { result, calls } = setup();
+      await act(async () => {
+        await result.current.generateWallet();
+      });
+      expect(calls).toEqual(["expect:create"]);
+    });
+
+    it("replaces it only on an explicit true, under a new passphrase", async () => {
+      mockConnector.generateWallet.mockReset().mockResolvedValue(created);
+      const { result, calls } = setup();
+      const click = { overwriteUnreadable: "yes" } as never;
+      await act(async () => {
+        await result.current.generateWallet(click);
+      });
+      expect(mockConnector.generateWallet).toHaveBeenLastCalledWith();
+      calls.length = 0;
+      await act(async () => {
+        await result.current.generateWallet({ overwriteUnreadable: true });
+      });
+      expect(mockConnector.generateWallet).toHaveBeenLastCalledWith({
+        overwriteUnreadable: true,
+      });
+      expect(calls).toEqual(["forget", "expect:create"]);
+    });
+  });
 });
