@@ -21,6 +21,8 @@
   type MppFetchResult
   type MppForceCloseResult
   type MppOpenChannel
+  MppOwnerAuthorization
+  MppOwnerSignatureVerifier
   MppReceipt
   MppRejectedChallenge
   type MppSessionFetch
@@ -49,6 +51,7 @@
   SelectOptions
   sessionKeyMismatch
   sessionKeyMppSigner
+  SessionKeyMppSignerOptions
   SolanaChargeRequest
   TokenDomain
   unsupportedReason
