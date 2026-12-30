@@ -43,8 +43,8 @@ export function extractSection(changelog, version) {
 }
 
 /**
- * The entries a section lists as its own changes, keyed by commit (or by
- * text when changesets had no commit). "Updated dependencies" blocks are
+ * The entries a section lists as its own changes, with their commit when
+ * changesets had one. "Updated dependencies" blocks are
  * dependency bumps, not changes of this package.
  */
 export function ownEntries(section) {
@@ -60,7 +60,7 @@ export function ownEntries(section) {
     if (/^@naculus\/\S+@\S+$/.test(text)) continue;
     const match = /^([0-9a-f]{7,40}): (.*)$/s.exec(text);
     entries.push(
-      match ? { key: match[1], text: match[2] } : { key: text, text },
+      match ? { commit: match[1], text: match[2] } : { commit: null, text },
     );
   }
   return entries;
@@ -97,8 +97,10 @@ export function releaseNotes(packages, version) {
     }
     const entries = ownEntries(section);
     if (entries.length === 0) bumpOnly.push(name);
-    for (const { key, text } of entries) {
-      const change = changes.get(key) ?? { text, packages: [] };
+    for (const { commit, text } of entries) {
+      // One commit can add several changesets, so the commit alone is no key.
+      const key = `${commit} ${text}`;
+      const change = changes.get(key) ?? { commit, text, packages: [] };
       change.packages.push(name);
       changes.set(key, change);
     }
@@ -114,8 +116,8 @@ export function releaseNotes(packages, version) {
     );
   }
   const lines = ["### Changes", ""];
-  for (const [key, change] of changes) {
-    const commit = /^[0-9a-f]{7,40}$/.test(key) ? ` (${key})` : "";
+  for (const change of changes.values()) {
+    const commit = change.commit ? ` (${change.commit})` : "";
     lines.push(
       `- ${change.text}${commit}`,
       `  — ${change.packages.map((name) => `\`${name}\``).join(", ")}`,

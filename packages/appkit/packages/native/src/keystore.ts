@@ -7,15 +7,16 @@ import type { AsyncStorageLike, SecureStoreLike } from "./types";
 /**
  * The embedded wallet's storage on a phone: wallet-engine's
  * `KeyStoreStorageAdapter` with its key in iOS Keychain / Android Keystore
- * (`expo-secure-store`, this device only, when unlocked) and the sealed record
- * in AsyncStorage. Sealing happens inside wallet-engine; this only moves two
+ * (`expo-secure-store`, this device only; iOS also asks for an unlocked phone)
+ * and the sealed record in AsyncStorage. Sealing happens inside wallet-engine; this only moves two
  * opaque strings. Pass as `embeddedConfig.storage`.
  *
  * Isolation is weaker than the web's worker: React Native has no Web Worker,
  * so signing runs on the JS thread. The Keystore makes the sealed record
  * useless off the device and keeps the key out of AsyncStorage. Needs
  * `crypto.getRandomValues` (`react-native-get-random-values`, which
- * `@walletconnect/react-native-compat` installs).
+ * `@walletconnect/react-native-compat` installs). `PocketWallet` also needs
+ * `crypto.subtle` to encrypt the record: `react-native-quick-crypto`.
  */
 export interface KeystoreWalletStorageOptions {
   secureStore: SecureStoreLike;

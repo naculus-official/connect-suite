@@ -1,0 +1,107 @@
+name: Device tests
+
+# Runs the native package against the real Keychain, Keystore, AsyncStorage and
+# Linking on an Android emulator and an iOS simulator. Slow, so it runs only
+# when that code changes, or by hand. Uses no secrets and publishes nothing.
+on:
+  pull_request:
+    branches: [dev]
+    paths:
+      - 'packages/appkit/device-tests/**'
+      - 'packages/appkit/packages/native/**'
+      - 'packages/lib/packages/wallet-engine/src/storage/**'
+      - '.github/workflows/device-tests.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    name: Android emulator
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      IMAGE: system-images;android-35;google_apis;x86_64
+      ANDROID_AVD_HOME: ${{ github.workspace }}/../avd
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 11.1.2
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build packages
+        run: pnpm run build
+      - name: Prepare the test app
+        run: node packages/appkit/device-tests/prepare.mjs "$RUNNER_TEMP/device-app"
+      - name: Build the test app
+        run: bash packages/appkit/device-tests/build.sh android "$RUNNER_TEMP/device-app"
+      - name: Start the emulator
+        run: |
+          set -euo pipefail
+          sudo chmod 666 /dev/kvm
+          mkdir -p "$ANDROID_AVD_HOME"
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          yes | sdkmanager --install emulator platform-tools "$IMAGE" > /dev/null || true
+          echo no | avdmanager create avd --force --name test --package "$IMAGE" --device pixel_6
+          nohup emulator -avd test -no-window -no-audio -no-boot-anim -no-snapshot \
+            -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          timeout 300 adb wait-for-device
+          timeout 300 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 2; done'
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+      - name: Run
+        run: node packages/appkit/device-tests/run.mjs android "$RUNNER_TEMP/device-app/out"
+      - name: Device log
+        if: failure()
+        run: |
+          tail -20 "$RUNNER_TEMP/emulator.log" || true
+          timeout 60 adb logcat -d -s ReactNativeJS:V AndroidRuntime:E ReactNative:E BackupManagerService:V | tail -150 || true
+
+  ios:
+    name: iOS simulator
+    runs-on: macos-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 11.1.2
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build packages
+        run: pnpm run build
+      - name: Prepare the test app
+        run: node packages/appkit/device-tests/prepare.mjs "$RUNNER_TEMP/device-app"
+      - name: Build the test app
+        run: bash packages/appkit/device-tests/build.sh ios "$RUNNER_TEMP/device-app"
+      - name: Start the simulator
+        run: |
+          set -euo pipefail
+          id=$(xcrun simctl list devices available -j | node -e '
+            const { devices } = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+            const all = Object.entries(devices).filter(([r]) => r.includes("iOS")).sort(([a], [b]) => a.localeCompare(b, "en", { numeric: true })).flatMap(([, list]) => list);
+            console.log(all.filter((d) => d.name.startsWith("iPhone")).pop().udid)')
+          xcrun simctl boot "$id"
+          xcrun simctl bootstatus "$id" -b
+      - name: Run
+        run: node packages/appkit/device-tests/run.mjs ios "$RUNNER_TEMP/device-app/out"
+      - name: Device log
+        if: failure()
+        run: xcrun simctl spawn booted log show --last 15m --style compact --predicate 'process == "NaculusDeviceTest"' | grep -iE "error|exception|fault" | tail -80 || true

@@ -24,6 +24,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Fixed
 
+- **A missing `crypto.subtle` is reported as such** (`@naculus/wallet-engine`) — in React Native, saving or opening an embedded wallet failed with "Cannot read property 'importKey' of undefined". It now fails with `storage_unavailable` before asking for the passphrase, and says to install `react-native-quick-crypto`.
 - **WalletConnect `deepLink` refuses unsafe targets** (`@naculus/connector-walletconnect`) — only an app scheme or an `https://` link without a fragment is accepted; `javascript:`, `data:`, `file:`, `http:` and relative targets throw `invalid_input`. The pairing URI is appended to the target.
 - **A wallet app that does not open no longer exposes the pairing key** (`@naculus/connector-walletconnect`) — with a custom `openUrl`, the platform's error, which quotes the URL, is replaced by `wallet_unavailable`.
 - **A batch that stops part way keeps its transaction hashes** (`@naculus/connector-evm-injected`, `@naculus/connector-walletconnect`, `@naculus/connector-coinbase`) — when `sendCalls` falls back to single transactions and a later one fails, the error's `details` now hold `sentTransactionHashes`, `failedCallIndex`, `totalCalls` and whether the failed call may have been sent. The hashes were lost before, except for a chain or account change in the Coinbase connector.
