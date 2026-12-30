@@ -6,8 +6,16 @@ policy-bound Naculus session key.
 ```ts
 import { SessionKeyManager } from "@naculus/connect-core";
 import { createX402Fetch, sessionKeyX402Signer } from "@naculus/payments-x402";
+import { verifyMessage } from "viem";
 
-const signer = await sessionKeyX402Signer(manager, sessionId);
+const signer = await sessionKeyX402Signer(manager, sessionId, {
+  ownerAuthorization: {
+    // Your own builder: the exact message the owner signed for this key.
+    expectedMessage: (policy) => grantMessage(policy),
+    verify: ({ message, signature, signerAddress }) =>
+      verifyMessage({ address: signerAddress, message, signature }),
+  },
+});
 const pay = createX402Fetch({ signer, networks: ["eip155:8453"] });
 
 const { response, paid, settlement } = await pay("https://api.example.com/data");
@@ -30,6 +38,16 @@ What it does on a `402` with a `PAYMENT-REQUIRED` header:
    that talks to servers you do not control.
 4. Retries the request once with `PAYMENT-SIGNATURE` and parses
    `PAYMENT-RESPONSE`. A second `402` is an error, never a second payment.
+
+Before every payment the signer re-checks the owner's grant: it rebuilds
+the message from the stored policy with `expectedMessage`, requires it to
+equal the message the owner signed with `setAuthorization`, and verifies the
+signature with `verify`. A policy edited in storage after the owner signed it
+(a wider recipient list, a larger allowance) is refused. Make the message
+cover the session id, the session key address and the whole scope, or an edit
+to a field it leaves out goes unnoticed. `unsafeSkipOwnerAuthorization: true`
+skips the check; use it only where nobody else can write the manager's
+storage.
 
 Nothing is broadcast: the server's facilitator settles on chain. The session
 key's own address is the payer (`from`), so it must hold the tokens.

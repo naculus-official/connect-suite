@@ -269,11 +269,18 @@ payee is the wallet's confirmation UI and the optional `approve` callback.
 
 ### 5.5 x402 / MPP EVM payments
 
-`sessionKeyX402Signer` (`payments-x402/src/evm-exact.ts:39`) and
-`sessionKeyMppSigner` (`payments-mpp/src/evm-charge.ts:46`) call
+`sessionKeyX402Signer` (`payments-x402/src/evm-exact.ts`) calls
+`signTypedDataWithVerifiedOffchainAuthorization`: before every payment it
+rebuilds the owner's grant message from the stored policy, requires it to
+equal the signed message and verifies the owner's signature, so a scope
+edited in the (plaintext) record is refused. This holds only if the caller's
+`expectedMessage` covers the whole scope. `unsafeSkipOwnerAuthorization`
+restores the unverified path.
+
+`sessionKeyMppSigner` (`payments-mpp/src/evm-charge.ts:46`) still calls
 `signTypedDataWithSessionKey`, i.e. the path in §5.2 that does **not**
 re-verify the owner's off-chain policy signature — it checks only that one
-is present. The scope stored in the (plaintext) record is what is enforced
+is present. For MPP the scope stored in the record is what is enforced
 **(inferred consequence: see §6, R4)**.
 
 x402 sets `validAfter = now − 600 s` (`evm-exact.ts:58`) and

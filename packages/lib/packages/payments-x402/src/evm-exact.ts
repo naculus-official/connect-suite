@@ -1,5 +1,6 @@
 import {
   eip155Reference,
+  type SessionKeyInfo,
   type SessionKeyManager,
   type SessionKeyTypedDataRequest,
   sessionKeyAddress,
@@ -31,17 +32,70 @@ export interface X402TypedDataSigner {
   signTypedData(request: SessionKeyTypedDataRequest): Promise<`0x${string}`>;
 }
 
+/** Checks an owner's signature over a message, e.g. viem's `verifyMessage`. */
+export type X402OwnerSignatureVerifier = Parameters<
+  SessionKeyManager["signTypedDataWithVerifiedOffchainAuthorization"]
+>[2];
+
+/**
+ * How each payment proves the owner still authorizes the key's stored policy.
+ *
+ * Before every signature the manager rebuilds the message from the policy it
+ * is about to enforce, requires it to equal the message the owner signed,
+ * and checks that signature. A policy edited in storage (a wider recipient
+ * list, a bigger allowance) rebuilds a different message, so it is refused.
+ * That only holds if `expectedMessage` covers the policy: include at least
+ * the session id, the session key address and the whole scope.
+ */
+export interface X402OwnerAuthorization {
+  expectedMessage: (policy: SessionKeyInfo) => string;
+  verify: X402OwnerSignatureVerifier;
+}
+
+export interface SessionKeyX402SignerOptions {
+  /** Required unless `unsafeSkipOwnerAuthorization` is set. */
+  ownerAuthorization?: X402OwnerAuthorization;
+  /**
+   * Sign on the stored policy without checking the owner's grant. Anyone who
+   * can write the manager's storage can then widen what the key pays. Only
+   * for tests and for storage no one else can write.
+   */
+  unsafeSkipOwnerAuthorization?: boolean;
+}
+
 /**
  * A signer backed by a SessionKeyManager. Payee, amount, token and chain are
  * enforced there, not here: give the key `allowedRecipients`,
  * `tokenAllowances` and `allowedChainIds` that describe what it may pay, and
  * `rails: ["x402-exact"]` — a scope that names no EIP-3009 rail cannot sign
  * the payment.
+ *
+ * Every payment first re-verifies the owner's signed grant against the stored
+ * policy (`options.ownerAuthorization`), so a policy changed after the owner
+ * signed it cannot pay.
  */
 export async function sessionKeyX402Signer(
   manager: SessionKeyManager,
   sessionId: string,
+  options: SessionKeyX402SignerOptions,
 ): Promise<X402TypedDataSigner> {
+  const owner = options?.ownerAuthorization;
+  if (!owner && options?.unsafeSkipOwnerAuthorization !== true) {
+    throw new X402Error(
+      "invalid_input",
+      "ownerAuthorization is required: pass the owner's grant message builder and signature verifier, or set unsafeSkipOwnerAuthorization.",
+    );
+  }
+  if (
+    owner &&
+    (typeof owner.expectedMessage !== "function" ||
+      typeof owner.verify !== "function")
+  ) {
+    throw new X402Error(
+      "invalid_input",
+      "ownerAuthorization needs expectedMessage and verify functions.",
+    );
+  }
   const info = (await manager.listSessions()).find((s) => s.id === sessionId);
   if (!info) {
     throw new X402Error("invalid_input", `Session key ${sessionId} not found.`);
@@ -49,7 +103,15 @@ export async function sessionKeyX402Signer(
   return {
     address: sessionKeyAddress(info.publicKey),
     signTypedData: (request) =>
-      manager.signTypedDataWithSessionKey(sessionId, request, "x402-exact"),
+      owner
+        ? manager.signTypedDataWithVerifiedOffchainAuthorization(
+            sessionId,
+            owner.expectedMessage,
+            owner.verify,
+            request,
+            "x402-exact",
+          )
+        : manager.signTypedDataWithSessionKey(sessionId, request, "x402-exact"),
   };
 }
 
